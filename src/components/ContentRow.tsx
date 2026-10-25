@@ -80,7 +80,7 @@ export const ContentRow: React.FC<ContentRowProps> = ({
           className="flex items-stretch gap-3 sm:gap-3.5 md:gap-4 overflow-x-auto scrollbar-none scroll-smooth pb-2 pt-1"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {items.map(item => (
+          {items.filter(item => Boolean(item && item.id)).map(item => (
             <div
               key={item.id}
               className={`shrink-0 ${

@@ -7,12 +7,13 @@ import {
   Mail, Calendar, Globe, TrendingUp, Award, UploadCloud, FolderUp, Send
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
-import { ContentItem, Movie, TVSeries, User, VisitorAnalyticsData, PublishedRelease } from '../types';
+import { ContentItem, Movie, TVSeries, User, VisitorAnalyticsData, PublishedRelease, SubtitleTrack } from '../types';
 import { saveContent, deleteContent, setPublishedState, cleanExistingInvalidMedia } from '../lib/firebaseContent';
 import { createNotification } from '../lib/firebaseNotifications';
 import { uploadMediaToStorage, uploadMediaWithMetadata, deleteMediaFromStorage, uploadBatchVideosToStorage } from '../lib/firebaseStorage';
 import { UserAvatar } from './UserAvatar';
 import { AdminSupportInbox } from './AdminSupportInbox';
+import { AdminSubtitleManager } from './AdminSubtitleManager';
 import { fetchSupportStatus } from '../lib/supportEmailApi';
 import { resolveApiUrl } from '../lib/apiConfig';
 
@@ -43,6 +44,7 @@ interface EpisodeFormItem {
   videoUrl: string;
   duration: number;
   skipIntroSec?: number;
+  subtitles?: SubtitleTrack[];
 }
 
 export const AdminDashboard: React.FC = () => {
@@ -154,6 +156,7 @@ export const AdminDashboard: React.FC = () => {
   const [episodes, setEpisodes] = useState<EpisodeFormItem[]>([]);
   const [seasons, setSeasons] = useState<SeasonFormItem[]>([]);
   const [activeSeasonNumber, setActiveSeasonNumber] = useState<number>(1);
+  const [movieSubtitles, setMovieSubtitles] = useState<SubtitleTrack[]>([]);
 
   // File upload state & progress
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
@@ -162,6 +165,8 @@ export const AdminDashboard: React.FC = () => {
   const [coverUploadProgress, setCoverUploadProgress] = useState(0);
   const [uploadFeedback, setUploadFeedback] = useState<string | null>(null);
   const [isDragOverVideo, setIsDragOverVideo] = useState(false);
+  const [streamVerificationResult, setStreamVerificationResult] = useState<{ verified: boolean; message: string; loading?: boolean } | null>(null);
+  const [episodeVerificationResults, setEpisodeVerificationResults] = useState<Record<string, { verified: boolean; message: string; loading?: boolean }>>({});
 
   // Batch Movie Upload State
   const [isBatchMovieModalOpen, setIsBatchMovieModalOpen] = useState(false);
@@ -401,7 +406,9 @@ export const AdminDashboard: React.FC = () => {
     ] : []);
     setActiveSeasonNumber(1);
     setMovieDuration(type === 'series' ? 45 : 95);
+    setMovieSubtitles([]);
     setDetectedDurationNotice(null);
+    setStreamVerificationResult(null);
     setSaveErrorMessage(null);
     setSaveSuccessMessage(null);
     setUploadFeedback(null);
@@ -428,7 +435,9 @@ export const AdminDashboard: React.FC = () => {
     setCoverImageUrl(item.coverImageUrl || item.poster || item.backdrop || '');
     setVideoUrl((item as Movie).videoUrl || '');
     setMovieDuration((item as any).duration || (isSeries ? 45 : 95));
+    setMovieSubtitles(Array.isArray((item as any).subtitles) ? (item as any).subtitles : []);
     setDetectedDurationNotice(null);
+    setStreamVerificationResult(null);
 
     if (isSeries) {
       // 1. Load existing episodes
@@ -442,7 +451,8 @@ export const AdminDashboard: React.FC = () => {
         thumbnail: ep.thumbnail || item.coverImageUrl || item.poster || '',
         videoUrl: ep.videoUrl || '',
         duration: ep.duration || 45,
-        skipIntroSec: ep.skipIntroSec || 0
+        skipIntroSec: ep.skipIntroSec || 0,
+        subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : []
       }));
 
       // 2. Load existing seasons
@@ -524,7 +534,8 @@ export const AdminDashboard: React.FC = () => {
               thumbnail: ep.thumbnail || item.coverImageUrl || item.poster || '',
               videoUrl: ep.videoUrl || '',
               duration: ep.duration || 45,
-              skipIntroSec: ep.skipIntroSec || 0
+              skipIntroSec: ep.skipIntroSec || 0,
+              subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : []
             })));
           }
         })
@@ -578,6 +589,69 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  // Verify whether a given video stream URL or file reference exists in actual storage
+  const handleVerifyCurrentStream = async (urlToCheck?: string) => {
+    const target = (urlToCheck !== undefined ? urlToCheck : videoUrl).trim();
+    if (!target) {
+      setStreamVerificationResult({ verified: false, message: 'FAILED: Please specify a video stream URL or upload a file first.' });
+      return;
+    }
+    setStreamVerificationResult({ verified: false, message: 'PENDING: Verifying actual storage object...', loading: true });
+    try {
+      const token = localStorage.getItem('piflix_admin_token') || '';
+      const res = await fetch(resolveApiUrl('/api/admin/video/verify-stream'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          'x-admin-request': 'true'
+        },
+        body: JSON.stringify({ videoUrl: target })
+      });
+      const data = await res.json();
+      setStreamVerificationResult({
+        verified: Boolean(data.verified),
+        message: data.message || (data.verified ? 'VERIFIED: Storage object verified.' : 'FAILED: Storage object missing.')
+      });
+    } catch (err: any) {
+      setStreamVerificationResult({ verified: false, message: `FAILED: Verification check failed: ${err?.message || 'Network error'}` });
+    }
+  };
+
+  const handleVerifyEpisodeStream = async (urlToCheck: string, epKey: string) => {
+    const target = (urlToCheck || '').trim();
+    if (!target) {
+      setEpisodeVerificationResults(prev => ({ ...prev, [epKey]: { verified: false, message: 'FAILED: Specify or upload video first.' } }));
+      return;
+    }
+    setEpisodeVerificationResults(prev => ({ ...prev, [epKey]: { verified: false, message: 'PENDING: Verifying storage...', loading: true } }));
+    try {
+      const token = localStorage.getItem('piflix_admin_token') || '';
+      const res = await fetch(resolveApiUrl('/api/admin/video/verify-stream'), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+          'x-admin-request': 'true'
+        },
+        body: JSON.stringify({ videoUrl: target })
+      });
+      const data = await res.json();
+      setEpisodeVerificationResults(prev => ({
+        ...prev,
+        [epKey]: {
+          verified: Boolean(data.verified),
+          message: data.message || (data.verified ? 'VERIFIED: Storage object verified.' : 'FAILED: Storage object missing.')
+        }
+      }));
+    } catch (err: any) {
+      setEpisodeVerificationResults(prev => ({
+        ...prev,
+        [epKey]: { verified: false, message: `FAILED: ${err?.message || 'Network error'}` }
+      }));
+    }
+  };
+
   // Handle Video File Upload (Requirement 1 & 16 & Bug 2)
   const handleVideoFileUpload = async (file: File, episodeIdx?: number) => {
     if (!file) return;
@@ -615,6 +689,8 @@ export const AdminDashboard: React.FC = () => {
           setDetectedDurationNotice(`Real video duration detected: ${formatDuration(result.durationMinutes)} (${result.durationMinutes} minutes)`);
         }
         setUploadFeedback(`Main video uploaded successfully (${(file.size / (1024 * 1024)).toFixed(1)} MB). Ready for streaming.`);
+        // Immediately verify the newly stored video object
+        handleVerifyCurrentStream(result.url);
       }
     } catch (err: any) {
       setUploadFeedback(`Upload notice: ${err?.message || 'Server connection error'}`);
@@ -902,6 +978,7 @@ export const AdminDashboard: React.FC = () => {
       published: isPublished,
       isFeatured: editingOriginalItem?.isFeatured || false,
       isTrending: editingOriginalItem?.isTrending !== undefined ? editingOriginalItem.isTrending : true,
+      subtitles: contentType === 'movie' ? movieSubtitles : ((editingOriginalItem as any)?.subtitles || []),
       createdAt: isEditing && editingOriginalItem?.createdAt ? editingOriginalItem.createdAt : now,
       updatedAt: now,
       seasonsCount: contentType === 'series' ? (seasons.length || 1) : undefined,
@@ -922,7 +999,8 @@ export const AdminDashboard: React.FC = () => {
         thumbnail: ep.thumbnail || coverImageUrl,
         videoUrl: (ep.videoUrl || '').trim(),
         duration: Number(ep.duration) || 45,
-        skipIntroSec: Number(ep.skipIntroSec) || 0
+        skipIntroSec: Number(ep.skipIntroSec) || 0,
+        subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : []
       })) : undefined
     };
 
@@ -1613,6 +1691,7 @@ export const AdminDashboard: React.FC = () => {
                       const isPub = item.isPublished !== undefined ? item.isPublished : true;
                       const coverUrl = item.coverImageUrl || item.poster || item.backdrop;
                       const genreDisplay = Array.isArray(item.genre) ? item.genre.slice(0, 2).join(', ') : item.genre;
+                      const hasMissingStream = Boolean((item as any).videoUrl && (String((item as any).videoUrl).includes('/uploads/videos/') || String((item as any).videoUrl).includes('vid_1792511765419')));
 
                       return (
                         <tr key={item.id} className="hover:bg-zinc-800/40 transition">
@@ -1631,7 +1710,18 @@ export const AdminDashboard: React.FC = () => {
                           <td className="py-3 px-4 max-w-xs">
                             <div className="font-bold text-white text-xs truncate">{item.title}</div>
                             <div className="text-[11px] text-zinc-400 line-clamp-1">{item.description || 'No description provided.'}</div>
-                            <div className="text-[10px] text-zinc-500 mt-0.5">{genreDisplay}</div>
+                            <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                              <span className="text-[10px] text-zinc-500">{genreDisplay}</span>
+                              {hasMissingStream && (
+                                <span
+                                  title="Video stream file is missing or unverified. Click Recover Stream to upload replacement or update reference while preserving metadata."
+                                  className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30"
+                                >
+                                  <AlertTriangle className="w-2.5 h-2.5 text-rose-400 shrink-0" />
+                                  Stream Missing
+                                </span>
+                              )}
+                            </div>
                           </td>
 
                           {/* Content Type Badge */}
@@ -1721,6 +1811,17 @@ export const AdminDashboard: React.FC = () => {
                               >
                                 <Play className="w-3.5 h-3.5" />
                               </button>
+
+                              {/* Quick Re-upload / Recover Video Stream */}
+                              {hasMissingStream && (
+                                <button
+                                  onClick={() => openEditModal(item)}
+                                  title="Administrator Video Stream Recovery (Restore playback without losing metadata)"
+                                  className="p-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500 text-rose-300 hover:text-white border border-rose-500/40 transition"
+                                >
+                                  <UploadCloud className="w-3.5 h-3.5" />
+                                </button>
+                              )}
 
                               {/* Edit metadata & video file */}
                               <button
@@ -2602,6 +2703,19 @@ export const AdminDashboard: React.FC = () => {
                   </div>
 
                   <div className="space-y-2">
+                    {/* Administrator Video Recovery Info Banner if original video was missing */}
+                    {isEditing && editingOriginalItem && Boolean((editingOriginalItem as any).videoUrl && (String((editingOriginalItem as any).videoUrl).includes('/uploads/videos/') || String((editingOriginalItem as any).videoUrl).includes('vid_1792511765419'))) && (
+                      <div className="p-3.5 rounded-xl bg-purple-950/40 border border-purple-500/30 text-left space-y-1">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                          <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                          <span>Administrator Stream Recovery Workflow</span>
+                        </div>
+                        <p className="text-[11px] text-zinc-300">
+                          The original video stream file for this title was missing from storage. All catalog metadata, ratings, likes, and viewer records are preserved. Upload a replacement video file or provide a valid stream reference below, verify storage, and click Save Content to restore playback safely.
+                        </p>
+                      </div>
+                    )}
+
                     <div className="flex items-center gap-2 flex-wrap">
                       <input
                         type="file"
@@ -2619,14 +2733,14 @@ export const AdminDashboard: React.FC = () => {
                         className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>{videoUrl ? 'Replace Video File' : 'Upload Video File to Cloud Storage'}</span>
+                        <span>{videoUrl ? 'Replace Video File' : 'Upload Video File to Storage'}</span>
                       </button>
                       <span className="text-[10px] text-zinc-500">Supports drag & drop, chunked uploads up to 2GB</span>
                     </div>
 
                     {isDragOverVideo && (
                       <div className="py-4 text-center border border-dashed border-purple-500/60 rounded-xl bg-purple-900/10 text-xs font-semibold text-purple-300 animate-pulse">
-                        Drop video file here to upload directly to Cloud Storage...
+                        Drop video file here to upload directly to persistent storage...
                       </div>
                     )}
 
@@ -2634,10 +2748,29 @@ export const AdminDashboard: React.FC = () => {
                       <input
                         type="text"
                         value={videoUrl}
-                        onChange={e => setVideoUrl(e.target.value)}
-                        placeholder="Or specify streaming URL / Google Cloud Storage / S3 / R2 URL"
+                        onChange={e => {
+                          setVideoUrl(e.target.value);
+                          setStreamVerificationResult(null);
+                        }}
+                        placeholder="Or specify streaming URL / verified storage reference"
                         className="w-full px-3 py-2 bg-zinc-900 border border-zinc-800 rounded-lg text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-500 font-mono"
                       />
+                      <div className="flex items-center gap-2 pt-1 flex-wrap">
+                        <button
+                          type="button"
+                          onClick={() => handleVerifyCurrentStream(videoUrl)}
+                          disabled={!videoUrl || streamVerificationResult?.loading}
+                          className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-[11px] font-semibold flex items-center gap-1.5 transition disabled:opacity-50"
+                        >
+                          <Check className={`w-3 h-3 ${streamVerificationResult?.loading ? 'animate-spin text-purple-400' : 'text-emerald-400'}`} />
+                          <span>Verify Actual Storage</span>
+                        </button>
+                        {streamVerificationResult && (
+                          <span className={`text-[11px] font-medium ${streamVerificationResult.verified ? 'text-emerald-400' : 'text-rose-400'}`}>
+                            {streamVerificationResult.message}
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     {/* Movie Real Duration & Detection Controls */}
@@ -2701,6 +2834,16 @@ export const AdminDashboard: React.FC = () => {
                     </div>
                   )}
                 </div>
+              )}
+
+              {/* Subtitles / CC & Timed Lyrics Management for Movie */}
+              {contentType === 'movie' && (
+                <AdminSubtitleManager
+                  contentId={contentId || 'movie'}
+                  title={title || 'Movie'}
+                  tracks={movieSubtitles}
+                  onChange={setMovieSubtitles}
+                />
               )}
 
               {/* Season & Episodes Management for TV Series */}
@@ -3039,6 +3182,40 @@ export const AdminDashboard: React.FC = () => {
                                       setEpisodes(prev => prev.map(item => item.id === ep.id ? { ...item, videoUrl: val } : item));
                                     }}
                                     className="w-full px-3 py-1 bg-zinc-950 border border-zinc-800 rounded-lg text-[11px] text-zinc-300 font-mono"
+                                  />
+                                  {ep.videoUrl && (
+                                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                      <button
+                                        type="button"
+                                        onClick={() => handleVerifyEpisodeStream(ep.videoUrl, ep.id || `ep_${globalIndex}`)}
+                                        disabled={episodeVerificationResults[ep.id || `ep_${globalIndex}`]?.loading}
+                                        className="px-2 py-0.5 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-300 hover:text-white text-[10px] font-semibold flex items-center gap-1 transition"
+                                      >
+                                        <Check className={`w-2.5 h-2.5 ${episodeVerificationResults[ep.id || `ep_${globalIndex}`]?.loading ? 'animate-spin text-purple-400' : 'text-emerald-400'}`} />
+                                        <span>Verify Storage</span>
+                                      </button>
+                                      {episodeVerificationResults[ep.id || `ep_${globalIndex}`] && (
+                                        <span className={`text-[10px] font-medium ${episodeVerificationResults[ep.id || `ep_${globalIndex}`].verified ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                          {episodeVerificationResults[ep.id || `ep_${globalIndex}`].message}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Episode Subtitles & Timed Lyrics Management */}
+                                <div className="pt-2 border-t border-zinc-800/80">
+                                  <AdminSubtitleManager
+                                    contentId={contentId || 'series'}
+                                    seriesId={contentId}
+                                    seasonId={ep.seasonId}
+                                    episodeId={ep.id}
+                                    title={`${ep.title || 'Episode'} (S${ep.seasonNumber || 1}E${ep.episodeNumber})`}
+                                    tracks={ep.subtitles || []}
+                                    onChange={updatedTracks => {
+                                      setEpisodes(prev => prev.map(item => item.id === ep.id ? { ...item, subtitles: updatedTracks } : item));
+                                    }}
+                                    compact={true}
                                   />
                                 </div>
                               </div>

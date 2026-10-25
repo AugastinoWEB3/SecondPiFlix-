@@ -18,6 +18,7 @@
         "quality": { "type": "string", "enum": ["HD", "FHD", "4K"] },
         "accessType": { "type": "string", "enum": ["free", "premium"] },
         "published": { "type": "boolean" },
+        "subtitles": { "type": "array" },
         "createdAt": { "type": "string", "maxLength": 100 },
         "updatedAt": { "type": "string", "maxLength": 100 }
       },
@@ -91,7 +92,7 @@
       "type": "object",
       "properties": {
         "visitorId": { "type": "string", "maxLength": 128 },
-        "source": { "type": "string", "enum": ["pi_browser", "external_web"] },
+        "source": { "type": "string", "enum": ["pi_browser", "external_web", "public_link"] },
         "piUserId": { "type": "string", "maxLength": 128 },
         "piUsername": { "type": "string", "maxLength": 128 },
         "firstSeen": { "type": "string", "maxLength": 100 },
@@ -146,6 +147,27 @@
         "deletedContentIds": { "type": "array" }
       },
       "required": ["releaseId", "revision", "publishedAt", "counts", "movies", "series"]
+    },
+    "subtitles": {
+      "title": "SubtitleTrack",
+      "description": "Multi-language subtitle, caption, or timed lyrics track",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "filename": { "type": "string", "maxLength": 200 },
+        "format": { "type": "string", "enum": ["vtt", "srt", "lrc"] },
+        "kind": { "type": "string", "enum": ["subtitles", "captions", "lyrics"] },
+        "language": { "type": "string", "maxLength": 100 },
+        "langCode": { "type": "string", "maxLength": 20 },
+        "label": { "type": "string", "maxLength": 100 },
+        "content": { "type": "string", "maxLength": 2000000 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "episodeId": { "type": "string", "maxLength": 128 },
+        "fileSize": { "type": "number" },
+        "isDefault": { "type": "boolean" },
+        "createdAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "format", "kind", "language", "label", "content"]
     }
   },
   "firestore": {
@@ -156,6 +178,10 @@
     "/content/{contentId}": {
       "schema": "content",
       "description": "Public and admin media metadata repository"
+    },
+    "/subtitles/{subtitleId}": {
+      "schema": "subtitles",
+      "description": "Multi-language subtitles, captions, and timed lyrics repository"
     },
     "/admins/{adminId}": {
       "schema": "admin",

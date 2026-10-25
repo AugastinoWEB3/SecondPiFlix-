@@ -13,7 +13,7 @@ import {
   orderBy
 } from 'firebase/firestore';
 import { db, auth } from './firebase';
-import { AppSettings, PublishedRelease } from '../types';
+import { AppSettings, PublishedRelease, SubtitleTrack } from '../types';
 import { resolveApiUrl } from './apiConfig';
 
 export interface EpisodeItem {
@@ -27,6 +27,7 @@ export interface EpisodeItem {
   videoUrl: string;
   duration?: number;
   skipIntroSec?: number;
+  subtitles?: SubtitleTrack[];
 }
 
 export interface SeasonItem {
@@ -64,6 +65,7 @@ export interface ContentItem {
   seasonsCount?: number;
   seasons?: SeasonItem[];
   episodes?: EpisodeItem[];
+  subtitles?: SubtitleTrack[];
 }
 
 const CONTENT_COLLECTION = 'content';
@@ -117,6 +119,7 @@ export async function saveContent(item: ContentItem, isEditing = false): Promise
     createdAt: item.createdAt || now,
     updatedAt: now,
     duration: item.duration !== undefined && item.duration !== null ? Number(item.duration) : (item.type === 'movie' ? 90 : undefined),
+    subtitles: Array.isArray(item.subtitles) ? item.subtitles : [],
     seasonsCount: item.type === 'series'
       ? (item.seasons?.length || item.seasonsCount || 1)
       : undefined,
@@ -137,7 +140,8 @@ export async function saveContent(item: ContentItem, isEditing = false): Promise
       thumbnail: String(ep.thumbnail || item.coverImageUrl || ''),
       videoUrl: String(ep.videoUrl || item.videoUrl || ''),
       duration: Number(ep.duration) || 45,
-      skipIntroSec: Number(ep.skipIntroSec) || 0
+      skipIntroSec: Number(ep.skipIntroSec) || 0,
+      subtitles: Array.isArray(ep.subtitles) ? ep.subtitles : []
     })) : undefined
   };
 

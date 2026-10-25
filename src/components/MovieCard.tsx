@@ -12,9 +12,13 @@ interface MovieCardProps {
 export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'poster' }) => {
   const { openDetails, playVideo, toggleWatchlist, isInWatchlist, likedIds, toggleLike, theme } = useApp();
 
-  const isSeries = 'seasonsCount' in content;
-  const inList = isInWatchlist(content.id);
-  const isLiked = likedIds.includes(content.id);
+  if (!content || !content.id) {
+    return null;
+  }
+
+  const isSeries = Boolean('seasonsCount' in content || (content as any).type === 'series');
+  const inList = content.id ? isInWatchlist(content.id) : false;
+  const isLiked = content.id ? (likedIds || []).includes(content.id) : false;
   const primaryGenre = Array.isArray(content.genre) 
     ? (content.genre[0] || 'Feature') 
     : (content.genre || 'Feature');

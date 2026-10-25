@@ -21,7 +21,7 @@ export const WatchlistPage: React.FC = () => {
   // Match watchlist items to full movie/series objects
   const watchlistItems: (Movie | TVSeries)[] = watchlist
     .map(w => {
-      if (w.content) return w.content;
+      if ((w as any).content) return (w as any).content;
       return movies.find(m => m.id === w.contentId) || seriesList.find(s => s.id === w.contentId);
     })
     .filter(Boolean) as (Movie | TVSeries)[];

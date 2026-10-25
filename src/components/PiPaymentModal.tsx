@@ -208,7 +208,7 @@ const PiPaymentModalInner: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
+    <div className="fixed inset-0 z-[80] overflow-y-auto bg-black/85 backdrop-blur-md flex items-center justify-center p-4 animate-fade-in">
       <div className="fixed inset-0" onClick={closePiPayment} />
 
       <div className="relative w-full max-w-lg bg-[#11131d] rounded-2xl border border-zinc-800 shadow-2xl overflow-hidden z-10 text-white">

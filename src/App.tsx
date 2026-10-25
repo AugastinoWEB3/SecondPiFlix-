@@ -17,6 +17,8 @@ import { MovieCard } from './components/MovieCard';
 import { Flame, Film, Tv, Sparkles, Compass, Star, TrendingUp, Play, Bell } from 'lucide-react';
 import { Movie, TVSeries } from './types';
 import { trackVisitorAccess } from './lib/visitorTracking';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { safeClearContentParams } from './lib/sharing';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -28,10 +30,14 @@ const MainAppContent: React.FC = () => {
     watchHistory,
     playVideo,
     openDetails,
+    selectedContent,
     theme,
     currentUser,
     isAdmin
   } = useApp();
+
+  const [contentUnavailable, setContentUnavailable] = React.useState(false);
+  const handledDeepLinkRef = React.useRef<string | null>(null);
 
   // Public visitor analytics session recording (ignores admin sessions, deduplicates refreshes)
   useEffect(() => {
@@ -41,6 +47,61 @@ const MainAppContent: React.FC = () => {
       forceUpdate: false
     });
   }, [currentUser?.id, currentUser?.isPiUser, currentUser?.piUsername, isAdmin]);
+
+  // Deep Link & Content-Specific Shared URL Resolver (Requirement 3)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const rawIdParam = searchParams.get('id');
+      const isIdContentFormat = rawIdParam && (/^[ms]-[0-9a-zA-Z_-]+$/.test(rawIdParam) || rawIdParam.startsWith('m-') || rawIdParam.startsWith('s-'));
+      const targetId = searchParams.get('content') || searchParams.get('series') || searchParams.get('movie') || (isIdContentFormat ? rawIdParam : null);
+      if (!targetId) return;
+
+      // Avoid duplicate work if already open or already evaluated
+      if (selectedContent?.id === targetId || handledDeepLinkRef.current === targetId) return;
+
+      // Check existing loaded catalog first
+      const foundMovie = movies.find(m => m.id === targetId);
+      if (foundMovie) {
+        handledDeepLinkRef.current = targetId;
+        openDetails(foundMovie, 'movie');
+        return;
+      }
+
+      const foundSeries = seriesList.find(s => s.id === targetId);
+      if (foundSeries) {
+        handledDeepLinkRef.current = targetId;
+        openDetails(foundSeries, 'series');
+        return;
+      }
+
+      // If movies or series are available or once fetched, query API directly
+      let isCancelled = false;
+      Promise.all([
+        fetch(`/api/movies/${targetId}`).then(r => (r.ok ? r.json() : null)).catch(() => null),
+        fetch(`/api/series/${targetId}`).then(r => (r.ok ? r.json() : null)).catch(() => null)
+      ]).then(([m, s]) => {
+        if (isCancelled) return;
+        handledDeepLinkRef.current = targetId;
+        if (m && m.id) {
+          openDetails(m, 'movie');
+        } else if (s && s.id) {
+          openDetails(s, 'series');
+        } else if (movies.length > 0 || seriesList.length > 0) {
+          setContentUnavailable(true);
+        }
+      }).catch((err) => {
+        console.info('[DeepLink] Safe catch on query:', err);
+      });
+
+      return () => {
+        isCancelled = true;
+      };
+    } catch (e) {
+      console.info('[DeepLink] Safe resolver skip:', e);
+    }
+  }, [movies, seriesList, selectedContent?.id]);
 
   // Helper to resolve reliable item timestamp (updatedAt -> modifiedAt -> createdAt -> publishedAt)
   const getItemTimestamp = (item: any): number => {
@@ -118,7 +179,8 @@ const MainAppContent: React.FC = () => {
       <Navbar />
 
       {/* Main View Switcher */}
-      <main className="flex-1 pb-16 md:pb-0">
+      <ErrorBoundary onReset={() => setActiveTab('home')}>
+        <main className="flex-1 pb-16 md:pb-0">
         {/* VIEW 1: HOME FEED */}
         {activeTab === 'home' && (
           <div className="space-y-6">
@@ -261,11 +323,18 @@ const MainAppContent: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 md:gap-4.5">
-              {sortedMovies.map(movie => (
-                <MovieCard key={movie.id} content={movie} />
-              ))}
-            </div>
+            {sortedMovies.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3 sm:gap-4 md:gap-4.5">
+                {sortedMovies.filter(m => Boolean(m && m.id)).map(movie => (
+                  <MovieCard key={movie.id} content={movie} />
+                ))}
+              </div>
+            ) : (
+              <div className="py-16 text-center space-y-3">
+                <Film className="w-10 h-10 text-purple-500/40 mx-auto animate-pulse" />
+                <p className={`text-sm font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Loading movies catalog...</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -282,13 +351,20 @@ const MainAppContent: React.FC = () => {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-              {sortedSeries.map(series => (
-                <div key={series.id} className="space-y-2">
-                  <MovieCard content={series} aspectRatio="backdrop" />
-                </div>
-              ))}
-            </div>
+            {sortedSeries.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+                {sortedSeries.filter(s => Boolean(s && s.id)).map(series => (
+                  <div key={series.id} className="space-y-2">
+                    <MovieCard content={series} aspectRatio="backdrop" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="py-16 text-center space-y-3">
+                <Tv className="w-10 h-10 text-pink-500/40 mx-auto animate-pulse" />
+                <p className={`text-sm font-semibold ${isDark ? 'text-zinc-400' : 'text-slate-600'}`}>Loading series catalog...</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -307,6 +383,7 @@ const MainAppContent: React.FC = () => {
 
             <div className="space-y-4">
               {[...movies, ...seriesList]
+                .filter(item => Boolean(item && item.id))
                 .sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0))
                 .slice(0, 10)
                 .map((item, idx) => (
@@ -379,12 +456,40 @@ const MainAppContent: React.FC = () => {
         {/* VIEW 8: ADMIN CMS DASHBOARD */}
         {activeTab === 'admin' && <AdminDashboard />}
       </main>
+      </ErrorBoundary>
 
       {/* Global Modals */}
       <ContentDetailsModal />
       <VideoPlayer />
       <PiPaymentModal />
       <SubscriptionDetailsModal />
+
+      {/* Friendly Content Unavailable Modal (Requirement 3) */}
+      {contentUnavailable && (
+        <div className="fixed inset-0 z-[70] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-fade-in select-none">
+          <div className="relative w-full max-w-md bg-zinc-950 border border-zinc-800 rounded-2xl p-6 sm:p-7 shadow-2xl text-center space-y-4">
+            <div className="w-14 h-14 rounded-full bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center mx-auto">
+              <Film className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h2 className="text-lg font-bold text-white tracking-tight">Content Unavailable</h2>
+              <p className="text-xs text-zinc-400 leading-relaxed max-w-sm mx-auto">
+                The requested movie or series is no longer available in the PiFlix+ catalog, or the link may be outdated.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setContentUnavailable(false);
+                safeClearContentParams();
+              }}
+              className="w-full py-2.5 px-4 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-bold text-xs rounded-xl transition shadow-lg active:scale-95"
+            >
+              Browse PiFlix+ Catalog
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Footer */}
       <Footer />
@@ -397,8 +502,10 @@ const MainAppContent: React.FC = () => {
 
 export default function App() {
   return (
-    <AppProvider>
-      <MainAppContent />
-    </AppProvider>
+    <ErrorBoundary fallbackTitle="PiFlix+ Temporary Display Notice">
+      <AppProvider>
+        <MainAppContent />
+      </AppProvider>
+    </ErrorBoundary>
   );
 }

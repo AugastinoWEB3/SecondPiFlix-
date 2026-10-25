@@ -25,6 +25,26 @@ export interface User {
   };
 }
 
+export type SubtitleFormat = 'vtt' | 'srt' | 'lrc';
+export type TrackKind = 'subtitles' | 'captions' | 'lyrics';
+
+export interface SubtitleTrack {
+  id: string;
+  label: string;
+  language: string;
+  langCode: string;
+  url: string;
+  format: SubtitleFormat;
+  kind: TrackKind;
+  isDefault?: boolean;
+  contentId?: string;
+  seriesId?: string;
+  seasonId?: string;
+  episodeId?: string;
+  fileSize?: number;
+  uploadedAt?: string;
+}
+
 export interface Movie {
   id: string;
   title: string;
@@ -54,6 +74,7 @@ export interface Movie {
   viewsCount: number;
   likesCount: number;
   tags?: string[];
+  subtitles?: SubtitleTrack[];
   createdAt: string;
   updatedAt: string;
 }
@@ -85,6 +106,7 @@ export interface TVSeries {
   likesCount: number;
   tags?: string[];
   seasonsCount: number;
+  subtitles?: SubtitleTrack[];
   createdAt: string;
   updatedAt: string;
   seasons?: Season[];
@@ -112,6 +134,7 @@ export interface ContentItem {
   published: boolean;
   isFeatured?: boolean;
   isTrending?: boolean;
+  subtitles?: SubtitleTrack[];
   createdAt: string;
   updatedAt: string;
   seasonsCount?: number;
@@ -129,6 +152,7 @@ export interface ContentItem {
     videoUrl: string;
     duration?: number;
     skipIntroSec?: number;
+    subtitles?: SubtitleTrack[];
   }[];
 }
 
@@ -155,6 +179,7 @@ export interface Episode {
   hlsUrl?: string;
   duration: number; // minutes
   skipIntroSec?: number;
+  subtitles?: SubtitleTrack[];
   createdAt: string;
 }
 
@@ -310,7 +335,7 @@ export interface PlatformOverviewStats {
   adViews: number;
 }
 
-export type VisitorTrafficSource = 'pi_browser' | 'external_web';
+export type VisitorTrafficSource = 'pi_browser' | 'external_web' | 'public_link';
 
 export interface VisitorRecord {
   visitorId: string;

@@ -59,6 +59,7 @@ export const HeroBanner: React.FC = () => {
   if (items.length === 0) return null;
 
   const current = items[safeIndex];
+  if (!current) return null;
   const isSeries = 'seasonsCount' in current || (current as any).type === 'series';
   const inList = isInWatchlist(current.id);
 

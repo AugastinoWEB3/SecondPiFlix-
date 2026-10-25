@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Movie, TVSeries, Episode, User, AppSettings, WatchHistoryItem, WatchlistItem, LikedItem, AppNotification, ContentType, ContentItem, PublishedRelease } from '../types';
-import { initialSettings, defaultUsers } from '../data/mockData';
+import { initialSettings, defaultUsers, sampleMovies, sampleSeries } from '../data/mockData';
 import { subscribeToContent, subscribeToDeletedItems, fetchSettingsFromFirestore, saveSettingsToFirestore, subscribeToSettings, fetchActiveRelease, subscribeToActiveRelease, publishCatalogRelease, fetchAuthoritativeDeletedIds } from '../lib/firebaseContent';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { subscribeToUserNotifications, markNotificationAsRead, markAllNotificationsAsRead, createNotification, dismissNotificationForUser } from '../lib/firebaseNotifications';
@@ -22,7 +22,7 @@ interface AppContextType {
 
   // User & Auth
   currentUser: User;
-  setCurrentUser: (user: User) => void;
+  setCurrentUser: React.Dispatch<React.SetStateAction<User>>;
   updateProfileEmoji: (newEmoji: string) => Promise<void>;
   login: (username: string, pass?: string) => Promise<boolean>;
   logout: () => void;
@@ -232,9 +232,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           })));
         }
       }
-      return [];
+      return Array.isArray(sampleMovies) ? sampleMovies.filter(m => !deleted.has(m.id)) : [];
     } catch {}
-    return [];
+    return Array.isArray(sampleMovies) ? sampleMovies : [];
   });
 
   const [seriesList, setSeriesList] = useState<TVSeries[]>(() => {
@@ -265,9 +265,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           })));
         }
       }
-      return [];
+      return Array.isArray(sampleSeries) ? sampleSeries.filter(s => !deleted.has(s.id)) : [];
     } catch {}
-    return [];
+    return Array.isArray(sampleSeries) ? sampleSeries : [];
   });
   const [activeTab, setActiveTab] = useState<'home' | 'movies' | 'series' | 'trending' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile'>('home');
 

@@ -170,7 +170,28 @@ export async function authenticateWithPi(options?: {
       };
     }
 
-    // When running automatically on page load outside the Pi Browser,
+    // When running automatically on page load:
+    // 1. If we already have an active Pi access token and user session, preserve it directly
+    // to prevent unnecessary re-authentication bridge overhead or reinitialization during navigation
+    if (isAuto) {
+      try {
+        const storedToken = localStorage.getItem('piflix_pi_access_token');
+        const storedUserRaw = localStorage.getItem('piflix_current_user');
+        if (storedToken && storedUserRaw) {
+          const parsedUser = JSON.parse(storedUserRaw);
+          if (parsedUser && (parsedUser.isPiUser || parsedUser.piUsername)) {
+            console.info('[Pi Network] Active session confirmed; preserving established session.');
+            return {
+              success: true,
+              user: parsedUser,
+              token: storedToken
+            };
+          }
+        }
+      } catch {}
+    }
+
+    // 2. When running automatically on page load outside the Pi Browser,
     // avoid initiating unprompted bridge requests that will never be answered by a native host.
     if (isAuto && !inPiBrowser) {
       console.info('[Pi Network] Non-Pi Browser environment detected during auto-load; awaiting manual sign-in or Pi Browser session.');

@@ -9,6 +9,7 @@ import { getVisiblePiUsername } from '../lib/avatar';
 import { formatReviewDateTime, sortReviewsNewestFirst } from '../lib/reviews';
 import { db } from '../lib/firebase';
 import { collection, query, where, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { buildSocialShareLinks, copyToClipboard, safeReplaceState, safeClearContentParams } from '../lib/sharing';
 
 interface ContentDetailsModalInnerProps {
   content: Movie | TVSeries;
@@ -57,7 +58,22 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
   useEffect(() => {
     if (isSeries) {
       setLoadingEpisodes(true);
-      setSelectedSeasonNumber(null); // Step 1: Always navigate to the Seasons screen first
+      const initialSeasonFromUrl = (() => {
+        if (typeof window !== 'undefined') {
+          const p = new URLSearchParams(window.location.search);
+          const sn = p.get('season');
+          if (sn) {
+            const parsed = parseInt(sn, 10);
+            if (!isNaN(parsed) && parsed > 0) return parsed;
+          }
+        }
+        return null;
+      })();
+      if (initialSeasonFromUrl) {
+        setSelectedSeasonNumber(initialSeasonFromUrl);
+      } else {
+        setSelectedSeasonNumber(null);
+      }
 
       // Pre-populate if already attached to selectedContent
       let sList: Season[] = [];
@@ -234,12 +250,40 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     }
   };
 
-  const shareUrl = window.location.origin + '?content=' + selectedContent.id;
+  // Synchronize URL with active content and season so direct link or refresh works seamlessly
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      params.set('content', selectedContent.id);
+      if (selectedSeasonNumber) {
+        params.set('season', String(selectedSeasonNumber));
+      }
+      safeReplaceState(`${window.location.pathname}?${params.toString()}`);
+    } catch (e) {
+      console.info('[ContentDetailsModal] Safe URL sync skip:', e);
+    }
 
-  const handleCopyLink = () => {
-    navigator.clipboard.writeText(shareUrl);
-    setCopiedLink(true);
-    setTimeout(() => setCopiedLink(false), 2000);
+    return () => {
+      safeClearContentParams();
+    };
+  }, [selectedContent.id, selectedSeasonNumber]);
+
+  const shareDetails = buildSocialShareLinks({
+    contentId: selectedContent.id,
+    title: selectedContent.title,
+    isSeries,
+    seasonNumber: selectedSeasonNumber,
+    seasonName: currentSeasonObj?.seasonName || currentSeasonObj?.title
+  });
+  const shareUrl = shareDetails.shareUrl;
+
+  const handleCopyLink = async () => {
+    const success = await copyToClipboard(shareUrl);
+    if (success) {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    }
   };
 
   return (
@@ -421,11 +465,13 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
         {/* SHARE MODAL POPUP */}
         {showShareModal && (
           <div className="p-4 bg-zinc-900 border-b border-zinc-800 flex flex-wrap items-center justify-between gap-4 animate-fade-in">
-            <div className="flex items-center gap-3 text-xs text-zinc-300">
-              <span className="font-semibold text-white">Share {selectedContent.title}:</span>
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 text-xs text-zinc-300">
+              <span className="font-semibold text-white">
+                Share {selectedSeasonNumber ? `${selectedContent.title} (Season ${selectedSeasonNumber})` : selectedContent.title}:
+              </span>
               {/* WhatsApp */}
               <a
-                href={`https://api.whatsapp.com/send?text=${encodeURIComponent(`Check out ${selectedContent.title} on PiFlix+: ${shareUrl}`)}`}
+                href={shareDetails.whatsappUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3 py-1.5 bg-emerald-600/30 hover:bg-emerald-600/50 text-emerald-300 border border-emerald-500/30 rounded-lg flex items-center gap-1.5 transition"
@@ -435,7 +481,7 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
               </a>
               {/* Telegram */}
               <a
-                href={`https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(`Watch ${selectedContent.title} on PiFlix+`)}`}
+                href={shareDetails.telegramUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3 py-1.5 bg-sky-600/30 hover:bg-sky-600/50 text-sky-300 border border-sky-500/30 rounded-lg flex items-center gap-1.5 transition"
@@ -445,7 +491,7 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
               </a>
               {/* X / Twitter */}
               <a
-                href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(`Streaming ${selectedContent.title} on PiFlix+ #PiNetwork #PiFlix`)}&url=${encodeURIComponent(shareUrl)}`}
+                href={shareDetails.twitterUrl}
                 target="_blank"
                 rel="noreferrer"
                 className="px-3 py-1.5 bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-600 rounded-lg flex items-center gap-1.5 transition"
@@ -456,8 +502,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
 
             {/* Copy Link */}
             <button
+              type="button"
               onClick={handleCopyLink}
-              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition"
+              className="px-3 py-1.5 bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition shadow-sm active:scale-95"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{copiedLink ? 'Copied Link!' : 'Copy Link'}</span>
@@ -576,9 +623,23 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                               <span className="px-2.5 py-1 rounded-md bg-purple-950/80 border border-purple-500/40 text-xs font-extrabold text-purple-300">
                                 {sn.seasonName || `Season ${sn.seasonNumber}`}
                               </span>
-                              <span className="text-xs text-zinc-400 group-hover:text-zinc-300 font-medium">
-                                {count > 0 ? `${count} ${count === 1 ? 'Episode' : 'Episodes'}` : `${sn.episodesCount || 0} Episodes`}
-                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-xs text-zinc-400 group-hover:text-zinc-300 font-medium">
+                                  {count > 0 ? `${count} ${count === 1 ? 'Episode' : 'Episodes'}` : `${sn.episodesCount || 0} Episodes`}
+                                </span>
+                                <span
+                                  role="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setSelectedSeasonNumber(sn.seasonNumber);
+                                    setShowShareModal(true);
+                                  }}
+                                  className="p-1 rounded bg-zinc-800/90 hover:bg-purple-600 text-zinc-400 hover:text-white transition cursor-pointer"
+                                  title={`Share ${sn.seasonName || `Season ${sn.seasonNumber}`}`}
+                                >
+                                  <Share2 className="w-3.5 h-3.5" />
+                                </span>
+                              </div>
                             </div>
 
                             <div className="mt-3">
@@ -616,6 +677,15 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                         <span className="text-xs text-zinc-400">
                           ({currentSeasonEpisodes.length} {currentSeasonEpisodes.length === 1 ? 'Episode' : 'Episodes'})
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => setShowShareModal(true)}
+                          className="px-2 py-0.5 bg-zinc-800/90 hover:bg-purple-600/40 border border-zinc-700/80 hover:border-purple-500/50 text-zinc-300 hover:text-white rounded-lg text-xs font-semibold flex items-center gap-1 transition ml-1"
+                          title="Share this Season"
+                        >
+                          <Share2 className="w-3 h-3 text-purple-400" />
+                          <span>Share Season</span>
+                        </button>
                       </div>
                     </div>
 
@@ -798,9 +868,10 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
 };
 
 export const ContentDetailsModal: React.FC = () => {
-  const { selectedContent } = useApp();
+  const { selectedContent, activePlayingItem } = useApp();
 
-  if (!selectedContent) return null;
+  // If video player is actively playing or selectedContent is null, do not render modal
+  if (!selectedContent || Boolean(activePlayingItem)) return null;
 
   return <ContentDetailsModalInner key={selectedContent.id} content={selectedContent} />;
 };

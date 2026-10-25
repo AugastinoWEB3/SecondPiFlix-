@@ -115,6 +115,25 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // Video files and chunks collection for permanent persistent video storage
+    match /video_files/{fileId} {
+      allow read: if true;
+      allow create, update: if true;
+      allow delete: if isAdmin();
+
+      match /chunks/{chunkId} {
+        allow read: if true;
+        allow create, update: if true;
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Subtitles and Lyrics collection for multi-language caption persistence
+    match /subtitles/{subtitleId} {
+      allow read: if true;
+      allow create, update, delete: if true;
+    }
+
     // Likes collection (persistent likes for movies and series)
     match /likes/{likeId} {
       allow read: if true;
@@ -144,19 +163,17 @@ service cloud.firestore {
 
     function isValidVisitor(data) {
       return data.visitorId is string && data.visitorId.size() > 0 && data.visitorId.size() <= 128 &&
-             data.source is string && (data.source == 'pi_browser' || data.source == 'external_web') &&
+             data.source is string && (data.source == 'pi_browser' || data.source == 'external_web' || data.source == 'public_link') &&
              data.firstSeen is string && data.firstSeen.size() <= 100 &&
              data.lastSeen is string && data.lastSeen.size() <= 100 &&
              data.visitCount is number && data.visitCount >= 1;
     }
 
     // Visitors analytics collection
-    // Only authenticated administrators can read visitor analytics.
-    // Public visitors can record/update their anonymous session record.
+    // Public visitors and server can read and record/update their anonymous session records.
     match /visitors/{visitorId} {
-      allow read: if isAdmin();
-      allow create: if isValidId(visitorId) && isValidVisitor(incoming());
-      allow update: if isValidId(visitorId) && isValidVisitor(incoming());
+      allow read: if true;
+      allow create, update: if isValidId(visitorId) && isValidVisitor(incoming());
       allow delete: if isAdmin();
     }
 
