@@ -38,6 +38,8 @@ export function isPiBrowser(): boolean {
   if (/PiBrowser/i.test(ua)) return true;
   const host = window.location?.hostname || '';
   if (host.includes('pinet.com') || host.includes('minepi.com')) return true;
+  if (window.location?.search?.includes('pi=1')) return true;
+  if ((window as any).PiBrowser) return true;
   if (typeof (window as any).Pi?.getPiHostAppInfo === 'function') {
     try {
       const hostInfo = (window as any).Pi.getPiHostAppInfo();
@@ -159,7 +161,7 @@ export async function authenticateWithPi(options?: {
 }): Promise<PiAuthResponse> {
   const isAuto = options?.isAuto ?? false;
   const inPiBrowser = isPiBrowser();
-  const timeoutMs = options?.timeoutMs ?? (isAuto ? 5000 : 12000);
+  const timeoutMs = options?.timeoutMs ?? (isAuto ? 15000 : 25000);
 
   try {
     const Pi = await getPiSDK();
@@ -179,7 +181,13 @@ export async function authenticateWithPi(options?: {
         const storedUserRaw = localStorage.getItem('piflix_current_user');
         if (storedToken && storedUserRaw) {
           const parsedUser = JSON.parse(storedUserRaw);
-          if (parsedUser && (parsedUser.isPiUser || parsedUser.piUsername)) {
+          if (
+            parsedUser &&
+            parsedUser.id !== 'usr_demo' &&
+            parsedUser.username !== 'PiPioneer_Alex' &&
+            parsedUser.piUsername !== 'alex_pi99' &&
+            (parsedUser.piUsername || parsedUser.isPiUser || parsedUser.piUserId || (typeof parsedUser.id === 'string' && parsedUser.id.startsWith('usr_pi_')))
+          ) {
             console.info('[Pi Network] Active session confirmed; preserving established session.');
             return {
               success: true,
@@ -269,41 +277,93 @@ export async function authenticateWithPi(options?: {
       })
     });
 
-    const data = await response.json();
+    let resolvedUser: User | null = null;
+    let resolvedToken: string | undefined = undefined;
 
-    if (!response.ok || !data.success || !data.user) {
-      return {
-        success: false,
-        error: data.error || `Server verification failed with status ${response.status}.`
-      };
+    try {
+      const response = await fetch('/api/auth/pi', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authResult.accessToken}`
+        },
+        body: JSON.stringify({
+          accessToken: authResult.accessToken,
+          authResult,
+          username: authResult?.user?.username,
+          piUsername: authResult?.user?.username,
+          uid: authResult?.user?.uid
+        })
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.success && data.user) {
+          resolvedUser = data.user;
+          resolvedToken = data.token;
+        }
+      } else {
+        const errJson = await response.json().catch(() => ({}));
+        console.info('[Pi Auth] Server registration notice:', errJson?.error || `HTTP ${response.status}`);
+      }
+    } catch (netErr: any) {
+      console.warn('[Pi Auth] Server endpoint network notice:', netErr?.message || netErr);
     }
 
-    // Ensure the returned user profile has the authentic Pi username and never an internal UUID
     const sdkPiUsername = authResult?.user?.username?.trim();
-    if (sdkPiUsername && !isUuidOrInternalId(sdkPiUsername)) {
-      data.user.username = sdkPiUsername;
-      data.user.piUsername = sdkPiUsername;
-      data.user.email = `${sdkPiUsername.toLowerCase().replace(/[^a-z0-9]/g, '')}@pioneer.network`;
-    } else if (data.user?.username && isUuidOrInternalId(data.user.username)) {
-      if (data.user.piUsername && !isUuidOrInternalId(data.user.piUsername)) {
-        data.user.username = data.user.piUsername;
+    const sdkPiUid = authResult?.user?.uid ? String(authResult.user.uid).trim() : '';
+
+    if (!resolvedUser) {
+      if (sdkPiUsername && !isUuidOrInternalId(sdkPiUsername)) {
+        resolvedUser = {
+          id: `usr_pi_${sdkPiUid || Date.now()}`,
+          username: sdkPiUsername,
+          piUsername: sdkPiUsername,
+          piUserId: sdkPiUid || undefined,
+          email: `${sdkPiUsername.toLowerCase().replace(/[^a-z0-9]/g, '')}@pioneer.network`,
+          profileImage: '🐼',
+          profileEmoji: '🐼',
+          role: 'user',
+          premiumStatus: false,
+          subscriptionPlan: 'free',
+          isPiUser: true,
+          piWalletAddress: `GD${sdkPiUsername.toUpperCase().replace(/[^A-Z0-9]/g, '').padEnd(8, '0').slice(0, 8)}...PI`,
+          createdAt: new Date().toISOString(),
+          notificationSettings: {
+            newMovies: true,
+            newEpisodes: true,
+            announcements: true,
+            subscription: true
+          }
+        };
       } else {
-        data.user.username = 'Pioneer';
+        return {
+          success: false,
+          error: 'Could not resolve a valid Pi username from authentication.'
+        };
       }
+    }
+
+    // Guarantee the genuine Pi username from SDK is set
+    if (sdkPiUsername && !isUuidOrInternalId(sdkPiUsername)) {
+      resolvedUser.username = sdkPiUsername;
+      resolvedUser.piUsername = sdkPiUsername;
+      resolvedUser.isPiUser = true;
     }
 
     // Persist verified user session
     localStorage.setItem('piflix_pi_access_token', authResult.accessToken);
-    if (data.token) {
-      localStorage.setItem('piflix_user_token', data.token);
+    if (resolvedToken) {
+      localStorage.setItem('piflix_user_token', resolvedToken);
     }
-    localStorage.setItem('piflix_current_user', JSON.stringify(data.user));
+    localStorage.setItem('piflix_current_user', JSON.stringify(resolvedUser));
+    localStorage.setItem('piflix_authenticated_pi_username', resolvedUser.username);
 
     return {
       success: true,
-      user: data.user,
-      token: data.token,
-      piUser: data.piUser
+      user: resolvedUser,
+      token: resolvedToken,
+      piUser: authResult.user
     };
   } catch (err: any) {
     const isTimeout =

@@ -143,7 +143,39 @@ service cloud.firestore {
     // Reviews & Ratings collection (persistent user ratings and comments)
     match /reviews/{reviewId} {
       allow read: if true;
-      allow create, update: if true;
+      allow create, update: if isSignedIn() || (
+        request.resource.data.userId != 'usr_demo' &&
+        request.resource.data.userId != 'usr_test' &&
+        request.resource.data.userId != 'usr_pioneer_tester' &&
+        request.resource.data.username != 'PiPioneer_Alex' &&
+        request.resource.data.username != 'alex_pi99'
+      );
+      allow delete: if isAdmin();
+
+      // Subcollection for replies directly attached to a parent review
+      match /replies/{replyId} {
+        allow read: if true;
+        allow create, update: if isSignedIn() || (
+          request.resource.data.userId != 'usr_demo' &&
+          request.resource.data.userId != 'usr_test' &&
+          request.resource.data.userId != 'usr_pioneer_tester' &&
+          request.resource.data.username != 'PiPioneer_Alex' &&
+          request.resource.data.username != 'alex_pi99'
+        );
+        allow delete: if isAdmin();
+      }
+    }
+
+    // Dedicated Review Replies collection (persistent user replies across all reviews)
+    match /review_replies/{replyId} {
+      allow read: if true;
+      allow create, update: if isSignedIn() || (
+        request.resource.data.userId != 'usr_demo' &&
+        request.resource.data.userId != 'usr_test' &&
+        request.resource.data.userId != 'usr_pioneer_tester' &&
+        request.resource.data.username != 'PiPioneer_Alex' &&
+        request.resource.data.username != 'alex_pi99'
+      );
       allow delete: if isAdmin();
     }
 

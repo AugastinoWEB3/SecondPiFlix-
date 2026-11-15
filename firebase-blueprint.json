@@ -168,6 +168,24 @@
         "createdAt": { "type": "string", "maxLength": 100 }
       },
       "required": ["id", "format", "kind", "language", "label", "content"]
+    },
+    "review_replies": {
+      "title": "ReviewReply",
+      "description": "User reply to an audience review or community rating comment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "reviewId": { "type": "string", "maxLength": 128 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "userImage": { "type": "string", "maxLength": 1000 },
+        "profileEmoji": { "type": "string", "maxLength": 20 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["reviewId", "contentId", "userId", "username", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -202,6 +220,10 @@
     "/subscriptions/{subscriptionId}": {
       "schema": "subscriptions",
       "description": "Permanent VIP subscription records and expiration tracking"
+    },
+    "/review_replies/{replyId}": {
+      "schema": "review_replies",
+      "description": "Persistent user replies attached to audience reviews and comments"
     }
   }
 }

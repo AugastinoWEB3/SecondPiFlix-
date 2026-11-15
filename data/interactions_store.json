@@ -41,9 +41,275 @@
       "likedAt": "2026-10-08T14:53:21.129Z",
       "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
       "contentType": "series"
+    },
+    {
+      "likedAt": "2026-10-12T20:42:29.564Z",
+      "id": "lk-1791837749564-uu8u9",
+      "contentId": "s-1789324622815",
+      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "contentType": "series"
+    },
+    {
+      "id": "lk-1792472610165-6x12o",
+      "likedAt": "2026-10-20T05:03:30.165Z",
+      "contentType": "movie",
+      "contentId": "m-1791922114251",
+      "userId": "usr_demo"
+    },
+    {
+      "contentType": "movie",
+      "contentId": "m-1792163649135",
+      "userId": "usr_demo",
+      "likedAt": "2026-10-19T14:33:31.292Z",
+      "id": "lk-1792420411292-v4gkd"
+    },
+    {
+      "likedAt": "2026-10-25T04:13:54.828Z",
+      "userId": "usr_demo",
+      "contentType": "movie",
+      "id": "lk-1792901634828-gbuax",
+      "contentId": "m-1792601584535"
+    },
+    {
+      "id": "lk-1793368849050-tud3h",
+      "contentId": "m-1792945835288",
+      "likedAt": "2026-10-30T14:00:49.050Z",
+      "contentType": "movie",
+      "userId": "usr_demo"
+    },
+    {
+      "userId": "usr_demo",
+      "likedAt": "2026-11-02T04:10:57.978Z",
+      "id": "lk-1793592657978-ultp6",
+      "contentType": "movie",
+      "contentId": "m-1792948817354"
+    },
+    {
+      "userId": "usr_demo",
+      "likedAt": "2026-11-04T18:49:27.069Z",
+      "contentType": "movie",
+      "id": "lk-1793818167069-f6ase",
+      "contentId": "m-1793456731751"
+    },
+    {
+      "userId": "usr_demo",
+      "likedAt": "2026-11-06T04:02:35.628Z",
+      "id": "lk-1793937755628-9gupz",
+      "contentType": "movie",
+      "contentId": "m-1793901124112"
+    },
+    {
+      "id": "lk-1793508396121-cd2js",
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-11-01T04:46:36.121Z",
+      "userId": "usr_demo"
+    },
+    {
+      "contentType": "movie",
+      "userId": "usr_pi_0408d57d-076f-4839-80d4-cd5152efd71a",
+      "likedAt": "2026-10-30T19:58:54.167Z",
+      "contentId": "m-1792478180805",
+      "id": "lk-1793390334167-jc7s7"
+    },
+    {
+      "userId": "usr_pi_0408d57d-076f-4839-80d4-cd5152efd71a",
+      "contentId": "m-1792945835288",
+      "id": "lk-1793390351344-ulszp",
+      "contentType": "movie",
+      "likedAt": "2026-10-30T19:59:11.344Z"
+    },
+    {
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "id": "lk-1792855818794-2nzd9",
+      "likedAt": "2026-10-24T15:30:18.794Z",
+      "userId": "usr_pi_162e4740-cadd-4255-8b36-e22835b69b72"
+    },
+    {
+      "likedAt": "2026-10-17T14:15:47.371Z",
+      "contentType": "series",
+      "id": "lk-1792246547371-dja79",
+      "userId": "usr_pi_3361277a-b7da-4d6a-888d-9a5607211a9f",
+      "contentId": "s-1791613643033"
+    },
+    {
+      "id": "lk-1792164957415-n4hwo",
+      "contentId": "m-1791598582763",
+      "contentType": "movie",
+      "likedAt": "2026-10-16T15:35:57.415Z",
+      "userId": "usr_pi_6b7d6327-fefb-4624-8aae-7a42cc86fa61"
+    },
+    {
+      "id": "lk-1792265346105-liti8",
+      "contentId": "m-1791598582763",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "likedAt": "2026-10-17T19:29:06.105Z",
+      "contentType": "movie"
+    },
+    {
+      "contentId": "m-1792002620059",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "likedAt": "2026-10-18T11:23:36.192Z",
+      "contentType": "movie",
+      "id": "lk-1792322616192-gt5zp"
+    },
+    {
+      "userId": "usr_pi_bb9fbef8-b8a9-4fbb-8d2e-108a61936813",
+      "id": "lk-1793572192039-rm4j2",
+      "contentId": "m-1793456731751",
+      "contentType": "movie",
+      "likedAt": "2026-11-01T22:29:52.039Z"
+    },
+    {
+      "userId": "usr_pi_bb9fbef8-b8a9-4fbb-8d2e-108a61936813",
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-11-01T22:42:49.191Z",
+      "id": "lk-1793572969191-86uu2"
+    },
+    {
+      "likedAt": "2026-10-14T14:14:59.612Z",
+      "contentId": "s-1789324622815",
+      "userId": "usr_pi_ea8b9fe2-0266-4c86-8b50-0d309ca02cac",
+      "contentType": "series",
+      "id": "lk-1791987299612-yvgjt"
+    },
+    {
+      "id": "lk-1792858838201-aozru",
+      "userId": "usr_pi_fa0d810b-a244-4532-bcb7-aa3929deac69",
+      "contentId": "m-1791922114251",
+      "contentType": "movie",
+      "likedAt": "2026-10-24T16:20:38.201Z"
     }
   ],
   "reviews": [
+    {
+      "userId": "usr_pi_094519a3-ad4d-4a31-8634-a3d6b49c5e8b",
+      "id": "rev-1793530002113-jgd6a",
+      "rating": 9,
+      "createdAt": "2026-11-01T10:46:42.113Z",
+      "userImage": "🐼",
+      "review": "Chapter 10+ wapi?",
+      "approved": true,
+      "contentId": "s-1789324622815",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1793530003,
+        "nanoseconds": 160000000
+      },
+      "username": "Gaini2025",
+      "profileEmoji": "🐼",
+      "replies": []
+    },
+    {
+      "approved": true,
+      "review": "Facebook",
+      "profileEmoji": "🐼",
+      "username": "Odeli11",
+      "userImage": "🐼",
+      "createdAt": "2026-10-23T03:52:55.904Z",
+      "contentId": "s-1789324622815",
+      "userId": "usr_pi_434f1c8a-7e4a-403c-ae8d-1ff772b8aacd",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1792727577,
+        "nanoseconds": 308000000
+      },
+      "rating": 9,
+      "id": "rev-1792727575904-1wzlo",
+      "replies": []
+    },
+    {
+      "profileEmoji": "🐼",
+      "rating": 9,
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1792322737,
+        "nanoseconds": 706000000
+      },
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "userImage": "🐼",
+      "createdAt": "2026-10-18T11:25:36.379Z",
+      "approved": true,
+      "contentId": "m-1792163649135",
+      "id": "rev-1792322736379-qtz2u",
+      "review": "Technology",
+      "username": "Baldwinkinunda",
+      "replies": []
+    },
+    {
+      "createdAt": "2026-10-18T11:23:54.592Z",
+      "userImage": "🐼",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1792322635,
+        "nanoseconds": 707000000
+      },
+      "rating": 9,
+      "username": "Baldwinkinunda",
+      "profileEmoji": "🐼",
+      "approved": true,
+      "contentId": "m-1792002620059",
+      "review": "Safi sana kaka",
+      "id": "rev-1792322634592-jt9zv",
+      "replies": []
+    },
+    {
+      "userImage": "🐯",
+      "createdAt": "2026-10-16T14:45:24.812Z",
+      "rating": 10,
+      "userId": "usr_pi_587b4368-bbab-43b1-bbaa-dfeb25534a3a",
+      "id": "rev-1792161924812-4cggk",
+      "profileEmoji": "🐯",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1792161925,
+        "nanoseconds": 705000000
+      },
+      "approved": true,
+      "username": "fromTZ",
+      "contentId": "m-1792008581659",
+      "review": "Movie 🍿 nzuri.",
+      "replies": []
+    },
+    {
+      "review": "Hongera sana",
+      "contentId": "m-1791837914889",
+      "profileEmoji": "🐼",
+      "rating": 9,
+      "id": "rev-1791987193344-j6kbd",
+      "username": "NOIF255",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1791987194,
+        "nanoseconds": 557000000
+      },
+      "userImage": "🐼",
+      "createdAt": "2026-10-14T14:13:13.344Z",
+      "userId": "usr_pi_ea8b9fe2-0266-4c86-8b50-0d309ca02cac",
+      "approved": true,
+      "replies": []
+    },
+    {
+      "review": "Loving the actions ,super",
+      "id": "rev-1791956394382-fs0lp",
+      "userImage": "🐼",
+      "createdAt": "2026-10-14T05:39:54.382Z",
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "username": "Nexiazy",
+      "rating": 9,
+      "contentId": "m-1791922114251",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1791956395,
+        "nanoseconds": 493000000
+      },
+      "approved": true,
+      "profileEmoji": "🐼",
+      "replies": []
+    },
     {
       "id": "rev-1791471387286-ah2yt",
       "userImage": "🤗",
@@ -53,7 +319,8 @@
       "review": "It is real dope",
       "rating": 9,
       "username": "Nexiazy",
-      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c"
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "replies": []
     },
     {
       "createdAt": "2026-09-25T15:06:49.809Z",
@@ -64,7 +331,8 @@
       "id": "rev-1790348809809-mr5tn",
       "username": "Augastino",
       "review": "Good sana",
-      "approved": true
+      "approved": true,
+      "replies": []
     },
     {
       "contentId": "m-1790308733046",
@@ -75,7 +343,8 @@
       "userImage": "🐨",
       "userId": "usr_pi_88918cf6-a9eb-4e85-8ee9-8d4a7ca61a2b",
       "rating": 9,
-      "username": "Augastino"
+      "username": "Augastino",
+      "replies": []
     },
     {
       "review": "Good",
@@ -86,61 +355,8 @@
       "id": "rev-1790224071360-rlfeg",
       "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
       "username": "Frank Gwaza",
-      "rating": 9
-    },
-    {
-      "userImage": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-      "review": "So so hot",
-      "createdAt": "2026-09-19T19:50:31.929Z",
-      "contentId": "m-1789841752562",
-      "username": "PiPioneer_Alex",
-      "approved": true,
-      "userId": "usr_demo",
-      "id": "rev-1789847431930-o1ark",
-      "rating": 9
-    },
-    {
-      "approved": true,
-      "userId": "usr_demo",
-      "rating": 10,
-      "review": "Full moviesss",
-      "contentId": "s-1789324622815",
-      "createdAt": "2026-09-19T19:35:04.060Z",
-      "id": "rev-1789846504060-gy7wg",
-      "userImage": "🤗",
-      "username": "Augastino"
-    },
-    {
-      "id": "rev-1789846325527-yrtpq",
-      "userId": "usr_test",
-      "username": "Pioneer_Tester",
-      "contentId": "m-lagos-shadows",
-      "rating": 10,
-      "review": "Outstanding cinema experience!",
-      "createdAt": "2026-09-19T19:32:05.526Z",
-      "approved": true
-    },
-    {
-      "id": "rev-1",
-      "userId": "usr_demo",
-      "username": "PiPioneer_Alex",
-      "userImage": "https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?w=150&auto=format&fit=crop&q=80",
-      "contentId": "m-tears-of-steel",
       "rating": 9,
-      "review": "Phenomenal sci-fi VFX and futuristic atmosphere! Streamed smoothly without lag on PiFlix+.",
-      "createdAt": "2026-09-19T07:31:58.968Z",
-      "approved": true
-    },
-    {
-      "id": "rev-2",
-      "userId": "usr_admin",
-      "username": "piflix_admin",
-      "userImage": "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-      "contentId": "m-lagos-shadows",
-      "rating": 10,
-      "review": "Nollywood masterpiece! Top tier storytelling and sound design.",
-      "createdAt": "2026-09-19T16:11:58.968Z",
-      "approved": true
+      "replies": []
     }
   ],
   "watchlist": [

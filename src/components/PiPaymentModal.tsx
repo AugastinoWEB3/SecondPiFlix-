@@ -1,9 +1,82 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import confetti from 'canvas-confetti';
 import { X, CheckCircle, ShieldCheck, Sparkles, AlertCircle, ArrowRight, Loader2, Coins } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { getPiSDK, initPiSDK, isPiBrowser } from '../lib/piAuth';
-import { getVisiblePiUsername } from '../lib/avatar';
+import { isUuidOrInternalId } from '../lib/avatar';
+
+/**
+ * Resolves the genuine Pi Network username from the currently authenticated profile.
+ * Reuses the existing user profile data and fields (currentUser.piUsername / currentUser.username).
+ * Enforces strict user isolation: only returns the username belonging to this active session.
+ * Rejects demo placeholders and internal UUIDs.
+ * Returns null only if authentication has not completed or username is not available.
+ */
+function getProfilePiUsername(user?: any): string | null {
+  if (!user) return null;
+
+  const isInvalidPlaceholder = (val: any): boolean => {
+    if (!val || typeof val !== 'string') return true;
+    const lower = val.trim().toLowerCase();
+    return (
+      !lower ||
+      lower === 'pioneer' ||
+      lower === 'pipioneer_alex' ||
+      lower === 'alex_pi99' ||
+      lower === 'guest' ||
+      lower === 'anonymous' ||
+      isUuidOrInternalId(val)
+    );
+  };
+
+  // If user is purely the unauthenticated demo guest with no real Pi identity
+  if (user.id === 'usr_demo' && !user.isPiUser && !user.piUserId) {
+    if (typeof window !== 'undefined') {
+      try {
+        const storedAuth = localStorage.getItem('piflix_authenticated_pi_username');
+        if (storedAuth && !isInvalidPlaceholder(storedAuth)) {
+          return storedAuth.trim();
+        }
+      } catch {}
+    }
+    return null;
+  }
+
+  // 1. Check piUsername first (exact Pi username field from Pi Network authentication)
+  const rawPi = typeof user.piUsername === 'string' ? user.piUsername.trim() : '';
+  if (rawPi && !isInvalidPlaceholder(rawPi)) {
+    return rawPi;
+  }
+
+  // 2. Check username
+  const rawUser = typeof user.username === 'string' ? user.username.trim() : '';
+  if (rawUser && !isInvalidPlaceholder(rawUser)) {
+    return rawUser;
+  }
+
+  // 3. Fallback to localStorage for resilient hydration across app transitions
+  if (typeof window !== 'undefined') {
+    try {
+      const storedAuth = localStorage.getItem('piflix_authenticated_pi_username');
+      if (storedAuth && !isInvalidPlaceholder(storedAuth)) {
+        return storedAuth.trim();
+      }
+
+      const stored = localStorage.getItem('piflix_current_user');
+      if (stored) {
+        const parsed = JSON.parse(stored);
+        if (parsed && parsed.id !== 'usr_demo') {
+          const sPi = typeof parsed.piUsername === 'string' ? parsed.piUsername.trim() : '';
+          if (sPi && !isInvalidPlaceholder(sPi)) return sPi;
+          const sUser = typeof parsed.username === 'string' ? parsed.username.trim() : '';
+          if (sUser && !isInvalidPlaceholder(sUser)) return sUser;
+        }
+      }
+    } catch {}
+  }
+
+  return null;
+}
 
 const PiPaymentModalInner: React.FC = () => {
   const {
@@ -11,13 +84,35 @@ const PiPaymentModalInner: React.FC = () => {
     selectedPlanForPayment,
     settings,
     currentUser,
-    onPaymentSuccess
+    onPaymentSuccess,
+    isPiAuthenticating
   } = useApp();
 
   const [activePlan, setActivePlan] = useState<'monthly' | 'annual'>(selectedPlanForPayment || 'monthly');
   const [step, setStep] = useState<'select' | 'authenticating' | 'approving' | 'verifying' | 'success' | 'error'>('select');
   const [errorMessage, setErrorMessage] = useState('');
   const [txDetails, setTxDetails] = useState<{ transactionId?: string; piTxId?: string; amount?: number }>({});
+
+  // Individual Pioneer Account Identity Resolution
+  // Directly resolves the Pi username from the existing authenticated profile without re-authenticating
+  const [sessionPiUsername, setSessionPiUsername] = useState<string | null>(() => getProfilePiUsername(currentUser));
+
+  // Synchronize activePlan immediately whenever selectedPlanForPayment changes (e.g. selecting Monthly or Annual)
+  useEffect(() => {
+    if (selectedPlanForPayment) {
+      setActivePlan(selectedPlanForPayment);
+    }
+  }, [selectedPlanForPayment]);
+
+  // Synchronize Pioneer username immediately when currentUser updates
+  useEffect(() => {
+    const resolved = getProfilePiUsername(currentUser);
+    if (resolved) {
+      setSessionPiUsername(resolved);
+    }
+  }, [currentUser]);
+
+  const pioneerUsername = sessionPiUsername || getProfilePiUsername(currentUser);
 
   const currentPrice = activePlan === 'annual' ? settings.annualPricePi : settings.monthlyPricePi;
 
@@ -59,9 +154,17 @@ const PiPaymentModalInner: React.FC = () => {
           }
         };
 
-        await Pi.authenticate(['username', 'payments'], handleIncomplete).catch((authErr: any) => {
+        const authRes: any = await Pi.authenticate(['username', 'payments'], handleIncomplete).catch((authErr: any) => {
           console.warn('[Pi Network] Pre-payment authentication verification:', authErr?.message || authErr);
         });
+
+        if (authRes && authRes.user && authRes.user.username) {
+          const genuineName = String(authRes.user.username).trim();
+          if (genuineName && !isUuidOrInternalId(genuineName)) {
+            setSessionPiUsername(genuineName);
+            try { localStorage.setItem('piflix_authenticated_pi_username', genuineName); } catch {}
+          }
+        }
       }
 
       // Guarantee consentedScopes includes payments for Pi.createPayment validation
@@ -133,6 +236,7 @@ const PiPaymentModalInner: React.FC = () => {
               throw new Error('Missing paymentId or blockchain txid for server completion.');
             }
 
+            const activeUser = pioneerUsername || currentUser.piUsername || currentUser.username;
             const completeRes = await fetch('/api/pi/payments/complete', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
@@ -141,7 +245,7 @@ const PiPaymentModalInner: React.FC = () => {
                 txid,
                 plan: activePlan,
                 userId: currentUser.id,
-                piUsername: getVisiblePiUsername(currentUser)
+                piUsername: activeUser || undefined
               })
             });
 
@@ -308,13 +412,21 @@ const PiPaymentModalInner: React.FC = () => {
               </div>
 
               {/* Connected Pi Wallet Info */}
-              <div className="flex items-center justify-between p-3 bg-zinc-950 rounded-xl border border-zinc-800 text-xs">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                  <span className="text-zinc-400">Pioneer Account:</span>
-                  <span className="font-semibold text-white">{getVisiblePiUsername(currentUser)}</span>
+              <div className="flex items-center justify-between gap-3 p-3 bg-zinc-950 rounded-xl border border-zinc-800 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <span className="text-zinc-400 shrink-0">Pioneer Account:</span>
+                  <span className="font-bold text-white truncate">
+                    {pioneerUsername ? (
+                      pioneerUsername
+                    ) : isPiAuthenticating ? (
+                      'Verifying Pi Account...'
+                    ) : (
+                      'Pi username unavailable'
+                    )}
+                  </span>
                 </div>
-                <span className="text-[11px] text-purple-400 font-mono">Pi Mainnet / Sandbox</span>
+                <span className="text-[11px] text-purple-400 font-mono font-bold tracking-wider shrink-0 ml-2">PI TESTNET</span>
               </div>
 
               {/* Pay Button */}

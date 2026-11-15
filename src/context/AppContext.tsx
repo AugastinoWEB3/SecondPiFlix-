@@ -1208,6 +1208,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('piflix_pi_access_token');
     localStorage.removeItem('piflix_user_token');
     localStorage.removeItem('piflix_current_user');
+    localStorage.removeItem('piflix_authenticated_pi_username');
     setWatchlist([]);
     setWatchHistory([]);
     setLikedIds([]);

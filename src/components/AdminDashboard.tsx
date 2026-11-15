@@ -165,8 +165,32 @@ export const AdminDashboard: React.FC = () => {
   const [coverUploadProgress, setCoverUploadProgress] = useState(0);
   const [uploadFeedback, setUploadFeedback] = useState<string | null>(null);
   const [isDragOverVideo, setIsDragOverVideo] = useState(false);
-  const [streamVerificationResult, setStreamVerificationResult] = useState<{ verified: boolean; message: string; loading?: boolean } | null>(null);
-  const [episodeVerificationResults, setEpisodeVerificationResults] = useState<Record<string, { verified: boolean; message: string; loading?: boolean }>>({});
+  const [streamVerificationResult, setStreamVerificationResult] = useState<{
+    verified: boolean;
+    status?: string;
+    isDurable?: boolean;
+    storageType?: string;
+    message: string;
+    loading?: boolean;
+  } | null>(null);
+  const [episodeVerificationResults, setEpisodeVerificationResults] = useState<Record<string, {
+    verified: boolean;
+    status?: string;
+    isDurable?: boolean;
+    storageType?: string;
+    message: string;
+    loading?: boolean;
+  }>>({});
+  const [storageStatus, setStorageStatus] = useState<{
+    isCloudStorageActive: boolean;
+    bucket: string;
+    projectId: string;
+    consoleUrl: string;
+    isCloudRun: boolean;
+    localVideoFilesCount: number;
+    localVideoMb: string;
+  } | null>(null);
+  const [isRefreshingStorage, setIsRefreshingStorage] = useState(false);
 
   // Batch Movie Upload State
   const [isBatchMovieModalOpen, setIsBatchMovieModalOpen] = useState(false);
@@ -250,9 +274,28 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
+  const fetchStorageStatus = async () => {
+    setIsRefreshingStorage(true);
+    try {
+      const token = localStorage.getItem('piflix_admin_token') || adminToken || '';
+      const res = await fetch(resolveApiUrl('/api/admin/storage/status'), {
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setStorageStatus(data);
+      }
+    } catch (e) {
+      console.warn('Storage status check failed:', e);
+    } finally {
+      setIsRefreshingStorage(false);
+    }
+  };
+
   useEffect(() => {
     if (isAdmin) {
       loadAdminData();
+      fetchStorageStatus();
       cleanExistingInvalidMedia().catch(e => console.warn('Media reference audit notice:', e));
     }
   }, [isAdmin, adminToken]);
@@ -611,6 +654,9 @@ export const AdminDashboard: React.FC = () => {
       const data = await res.json();
       setStreamVerificationResult({
         verified: Boolean(data.verified),
+        status: data.status,
+        isDurable: Boolean(data.isDurable),
+        storageType: data.storageType,
         message: data.message || (data.verified ? 'VERIFIED: Storage object verified.' : 'FAILED: Storage object missing.')
       });
     } catch (err: any) {
@@ -641,6 +687,9 @@ export const AdminDashboard: React.FC = () => {
         ...prev,
         [epKey]: {
           verified: Boolean(data.verified),
+          status: data.status,
+          isDurable: Boolean(data.isDurable),
+          storageType: data.storageType,
           message: data.message || (data.verified ? 'VERIFIED: Storage object verified.' : 'FAILED: Storage object missing.')
         }
       }));
@@ -671,6 +720,8 @@ export const AdminDashboard: React.FC = () => {
 
       setVideoUploadProgress(100);
       if (episodeIdx !== undefined) {
+        const targetEp = episodes[episodeIdx];
+        const epKey = targetEp?.id || `ep_${episodeIdx}`;
         setEpisodes(prev => {
           const next = [...prev];
           next[episodeIdx] = {
@@ -682,6 +733,7 @@ export const AdminDashboard: React.FC = () => {
         });
         const durationText = result.durationMinutes ? ` (Real duration: ${formatDuration(result.durationMinutes)})` : '';
         setUploadFeedback(`Episode ${episodeIdx + 1} video uploaded successfully!${durationText}`);
+        handleVerifyEpisodeStream(result.url, epKey);
       } else {
         setVideoUrl(result.url);
         if (result.durationMinutes) {
@@ -1545,6 +1597,73 @@ export const AdminDashboard: React.FC = () => {
       {/* ---------------------------------------------------------------------- */}
       {adminSection === 'content' && (
         <div className="space-y-4">
+
+          {/* Storage Architecture & Resilience Status Banner */}
+          <div className={`p-4 rounded-2xl border transition ${
+            storageStatus?.isCloudStorageActive
+              ? 'bg-emerald-950/30 border-emerald-800/60 text-emerald-200'
+              : 'bg-amber-950/30 border-amber-800/60 text-amber-200'
+          }`}>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <div className={`p-2.5 rounded-xl border shrink-0 ${
+                  storageStatus?.isCloudStorageActive
+                    ? 'bg-emerald-900/40 border-emerald-700/50 text-emerald-400'
+                    : 'bg-amber-900/40 border-amber-700/50 text-amber-400'
+                }`}>
+                  <UploadCloud className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-black uppercase tracking-wider text-white">
+                      Storage Infrastructure:
+                    </span>
+                    <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+                      storageStatus?.isCloudStorageActive
+                        ? 'bg-emerald-900/60 text-emerald-300 border-emerald-700/80'
+                        : 'bg-amber-900/60 text-amber-300 border-amber-700/80'
+                    }`}>
+                      {storageStatus?.isCloudStorageActive
+                        ? '✓ Permanent Google Cloud Storage Active'
+                        : '⚠️ Ephemeral Container Disk (Cloud Run)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-zinc-300 leading-relaxed max-w-3xl">
+                    {storageStatus?.isCloudStorageActive ? (
+                      <>Uploaded videos are stored directly in Google Cloud Storage (<code className="text-emerald-300 font-mono text-[11px]">{storageStatus.bucket}</code>). Video files are indestructible across server restarts, container scaling, and deployments.</>
+                    ) : (
+                      <>The server runs in a stateless Google Cloud Run container. Videos uploaded to <code className="text-amber-300 font-mono text-[11px]">/api/media/videos/</code> play now, but are stored on temporary container disk and <strong>will be wiped whenever the container scales down or restarts</strong>.</>
+                    )}
+                  </p>
+                  {!storageStatus?.isCloudStorageActive && (
+                    <div className="pt-1.5 flex flex-wrap items-center gap-2 text-xs">
+                      <a
+                        href={storageStatus?.consoleUrl || 'https://console.firebase.google.com/project/empyrean-patrol-bvxch/storage'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black font-bold text-xs transition shadow-md shadow-amber-950/50"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>Activate Permanent Cloud Storage in Firebase Console</span>
+                      </a>
+                      <span className="text-[11px] text-zinc-400">
+                        (Step: Click "Get Started" in Firebase Storage &bull; Free tier included &bull; PiFlix+ auto-detects it)
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={fetchStorageStatus}
+                disabled={isRefreshingStorage}
+                className="self-start md:self-center px-3 py-1.5 rounded-xl bg-zinc-900/90 hover:bg-zinc-800 border border-zinc-700 text-xs font-semibold text-zinc-300 hover:text-white flex items-center gap-1.5 transition shrink-0"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isRefreshingStorage ? 'animate-spin text-purple-400' : ''}`} />
+                <span>Refresh Status</span>
+              </button>
+            </div>
+          </div>
 
           {/* Filter & Search Bar (Requirement 19) */}
           <div className="p-4 rounded-2xl bg-zinc-900/80 border border-zinc-800 space-y-3">
@@ -2733,10 +2852,28 @@ export const AdminDashboard: React.FC = () => {
                         className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-xs flex items-center gap-2 shadow-lg transition disabled:opacity-50"
                       >
                         <Upload className="w-4 h-4" />
-                        <span>{videoUrl ? 'Replace Video File' : 'Upload Video File to Storage'}</span>
+                        <span>{isUploadingVideo ? `Uploading (${videoUploadProgress}%)...` : (videoUrl ? 'Replace Video File' : 'Upload Video File to Storage')}</span>
                       </button>
-                      <span className="text-[10px] text-zinc-500">Supports drag & drop, chunked uploads up to 2GB</span>
+                      <span className="text-[10px] text-zinc-500">Supports drag & drop, chunked uploads for files &gt;400MB</span>
                     </div>
+
+                    {isUploadingVideo && (
+                      <div className="space-y-1.5 p-3 rounded-xl bg-zinc-900/90 border border-purple-500/30">
+                        <div className="flex justify-between items-center text-[11px] font-semibold text-purple-300">
+                          <span>Uploading &amp; Verifying Chunks...</span>
+                          <span className="font-mono font-bold text-white">{videoUploadProgress}%</span>
+                        </div>
+                        <div className="w-full bg-zinc-950 rounded-full h-2 overflow-hidden border border-zinc-800">
+                          <div
+                            className="bg-gradient-to-r from-purple-600 via-pink-500 to-emerald-400 h-2 transition-all duration-300"
+                            style={{ width: `${videoUploadProgress}%` }}
+                          />
+                        </div>
+                        {uploadFeedback && (
+                          <p className="text-[10px] text-zinc-400 truncate">{uploadFeedback}</p>
+                        )}
+                      </div>
+                    )}
 
                     {isDragOverVideo && (
                       <div className="py-4 text-center border border-dashed border-purple-500/60 rounded-xl bg-purple-900/10 text-xs font-semibold text-purple-300 animate-pulse">
@@ -2765,12 +2902,56 @@ export const AdminDashboard: React.FC = () => {
                           <Check className={`w-3 h-3 ${streamVerificationResult?.loading ? 'animate-spin text-purple-400' : 'text-emerald-400'}`} />
                           <span>Verify Actual Storage</span>
                         </button>
-                        {streamVerificationResult && (
-                          <span className={`text-[11px] font-medium ${streamVerificationResult.verified ? 'text-emerald-400' : 'text-rose-400'}`}>
-                            {streamVerificationResult.message}
-                          </span>
-                        )}
                       </div>
+
+                      {streamVerificationResult && (
+                        <div className={`mt-2 p-2.5 rounded-xl border text-xs space-y-1.5 ${
+                          streamVerificationResult.loading
+                            ? 'bg-purple-950/40 border-purple-800/50 text-purple-200'
+                            : streamVerificationResult.verified && streamVerificationResult.isDurable
+                            ? 'bg-emerald-950/50 border-emerald-800/70 text-emerald-300'
+                            : streamVerificationResult.verified && !streamVerificationResult.isDurable
+                            ? 'bg-amber-950/60 border-amber-800/80 text-amber-200'
+                            : 'bg-rose-950/60 border-rose-800/80 text-rose-200'
+                        }`}>
+                          <div className="flex items-center gap-2 font-bold text-[11px]">
+                            {streamVerificationResult.loading ? (
+                              <div className="w-3.5 h-3.5 border-2 border-purple-400 border-t-transparent rounded-full animate-spin" />
+                            ) : streamVerificationResult.verified && streamVerificationResult.isDurable ? (
+                              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                            ) : streamVerificationResult.verified && !streamVerificationResult.isDurable ? (
+                              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />
+                            ) : (
+                              <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
+                            )}
+                            <span>
+                              {streamVerificationResult.loading
+                                ? 'Probing video storage object...'
+                                : streamVerificationResult.verified && streamVerificationResult.isDurable
+                                ? 'Permanent Cloud Storage (Durable)'
+                                : streamVerificationResult.verified && !streamVerificationResult.isDurable
+                                ? 'Ephemeral Storage Warning'
+                                : 'Storage Error / Object Missing'}
+                            </span>
+                          </div>
+                          <p className="text-[11px] leading-relaxed text-zinc-300">
+                            {streamVerificationResult.message}
+                          </p>
+                          {streamVerificationResult.verified && !streamVerificationResult.isDurable && (
+                            <div className="pt-1">
+                              <a
+                                href={storageStatus?.consoleUrl || 'https://console.firebase.google.com/project/empyrean-patrol-bvxch/storage'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 hover:text-amber-300 underline"
+                              >
+                                <ExternalLink className="w-3 h-3" />
+                                <span>Activate Cloud Storage in Firebase Console for indestructible uploads</span>
+                              </a>
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
                     {/* Movie Real Duration & Detection Controls */}
@@ -3166,7 +3347,7 @@ export const AdminDashboard: React.FC = () => {
                                       className="px-2.5 py-1 rounded bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-[10px] font-bold flex items-center gap-1 transition"
                                     >
                                       <Upload className="w-3 h-3" />
-                                      <span>{uploadingEpisodeIdx === globalIndex ? 'Uploading...' : 'Upload Video File'}</span>
+                                      <span>{uploadingEpisodeIdx === globalIndex ? `Uploading (${videoUploadProgress}%)...` : 'Upload Video File'}</span>
                                     </button>
                                     <span className="text-[10px] text-zinc-500 truncate max-w-xs">
                                       {ep.videoUrl ? '✓ Video attached' : 'No video attached'}
@@ -3184,7 +3365,7 @@ export const AdminDashboard: React.FC = () => {
                                     className="w-full px-3 py-1 bg-zinc-950 border border-zinc-800 rounded-lg text-[11px] text-zinc-300 font-mono"
                                   />
                                   {ep.videoUrl && (
-                                    <div className="flex items-center gap-2 pt-1 flex-wrap">
+                                    <div className="space-y-1.5 pt-1">
                                       <button
                                         type="button"
                                         onClick={() => handleVerifyEpisodeStream(ep.videoUrl, ep.id || `ep_${globalIndex}`)}
@@ -3195,9 +3376,15 @@ export const AdminDashboard: React.FC = () => {
                                         <span>Verify Storage</span>
                                       </button>
                                       {episodeVerificationResults[ep.id || `ep_${globalIndex}`] && (
-                                        <span className={`text-[10px] font-medium ${episodeVerificationResults[ep.id || `ep_${globalIndex}`].verified ? 'text-emerald-400' : 'text-rose-400'}`}>
+                                        <div className={`p-1.5 rounded-lg border text-[10px] leading-tight ${
+                                          episodeVerificationResults[ep.id || `ep_${globalIndex}`].verified && episodeVerificationResults[ep.id || `ep_${globalIndex}`].isDurable
+                                            ? 'bg-emerald-950/60 border-emerald-800/80 text-emerald-300'
+                                            : episodeVerificationResults[ep.id || `ep_${globalIndex}`].verified && !episodeVerificationResults[ep.id || `ep_${globalIndex}`].isDurable
+                                            ? 'bg-amber-950/60 border-amber-800/80 text-amber-300'
+                                            : 'bg-rose-950/60 border-rose-800/80 text-rose-300'
+                                        }`}>
                                           {episodeVerificationResults[ep.id || `ep_${globalIndex}`].message}
-                                        </span>
+                                        </div>
                                       )}
                                     </div>
                                   )}

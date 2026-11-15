@@ -211,6 +211,19 @@ export interface LikedItem {
   likedAt: string;
 }
 
+export interface ReviewReply {
+  id: string;
+  reviewId: string; // parent comment / review ID
+  contentId: string;
+  userId: string;
+  username: string;
+  userImage?: string;
+  profileEmoji?: string;
+  text: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
 export interface ContentRatingReview {
   id: string;
   userId: string;
@@ -223,6 +236,7 @@ export interface ContentRatingReview {
   createdAt: string;
   updatedAt?: string;
   approved: boolean;
+  replies?: ReviewReply[];
 }
 
 export interface Subscription {

@@ -166,7 +166,8 @@ const VideoPlayerInner: React.FC<VideoPlayerInnerProps> = ({ activeItem }) => {
     recordProgress,
     playVideo,
     seriesList,
-    openPiPayment
+    openPiPayment,
+    setActiveTab
   } = useApp();
 
   const { content, episode, initialSeek = 0 } = activeItem;
@@ -936,7 +937,7 @@ const VideoPlayerInner: React.FC<VideoPlayerInnerProps> = ({ activeItem }) => {
         <div className="absolute inset-0 z-40 bg-[#0c0d14]/95 flex flex-col items-center justify-center p-6 text-center select-none">
           <ShieldAlert className="w-14 h-14 text-rose-500 mb-4" />
           <h2 className="text-xl font-bold text-white mb-2">Video Temporarily Unavailable</h2>
-          <p className="text-sm text-zinc-300 max-w-md mb-6">
+          <p className="text-xs sm:text-sm text-zinc-300 max-w-lg mb-6 leading-relaxed">
             Sorry, this video cannot be played right now. Please try again later.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3">

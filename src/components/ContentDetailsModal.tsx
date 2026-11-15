@@ -1,14 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Play, Plus, Check, Heart, Share2, X, Star, Clock, Globe, Award, Sparkles, Send, Copy, MessageCircle, ArrowLeft, ChevronRight, Tv } from 'lucide-react';
-import { Movie, TVSeries, Season, Episode, ContentRatingReview } from '../types';
+import { Play, Plus, Check, Heart, Share2, X, Star, Clock, Globe, Award, Sparkles, Send, Copy, MessageCircle, ArrowLeft, ChevronRight, Tv, Reply, CornerDownRight, Loader2 } from 'lucide-react';
+import { Movie, TVSeries, Season, Episode, ContentRatingReview, ReviewReply, User } from '../types';
 import { useApp } from '../context/AppContext';
 import { MovieCard } from './MovieCard';
 import { UserAvatar } from './UserAvatar';
 import { formatDuration } from '../lib/formatters';
-import { getVisiblePiUsername } from '../lib/avatar';
+import { getVisiblePiUsername, isUuidOrInternalId } from '../lib/avatar';
 import { formatReviewDateTime, sortReviewsNewestFirst } from '../lib/reviews';
 import { db } from '../lib/firebase';
-import { collection, query, where, onSnapshot, doc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, setDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { buildSocialShareLinks, copyToClipboard, safeReplaceState, safeClearContentParams } from '../lib/sharing';
 
 interface ContentDetailsModalInnerProps {
@@ -31,6 +31,96 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     refreshContent
   } = useApp();
 
+  const isInvalidPlaceholder = (val: any): boolean => {
+    if (!val || typeof val !== 'string') return true;
+    const lower = val.trim().toLowerCase();
+    return (
+      !lower ||
+      lower === 'pipioneer_alex' ||
+      lower === 'alex_pi99' ||
+      lower === 'guest' ||
+      lower === 'anonymous' ||
+      isUuidOrInternalId(val)
+    );
+  };
+
+  const resolveActivePioneer = (user?: User | null) => {
+    let activeUser = user;
+
+    // Check localStorage if in-memory user is demo or missing
+    if (!activeUser || activeUser.id === 'usr_demo') {
+      if (typeof window !== 'undefined') {
+        try {
+          const stored = localStorage.getItem('piflix_current_user');
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (parsed && parsed.id && parsed.id !== 'usr_demo') {
+              activeUser = parsed;
+            }
+          }
+        } catch {}
+      }
+    }
+
+    let storedPiUsername = '';
+    if (typeof window !== 'undefined') {
+      try {
+        const sAuth = localStorage.getItem('piflix_authenticated_pi_username');
+        if (sAuth && !isInvalidPlaceholder(sAuth)) {
+          storedPiUsername = sAuth.trim();
+        }
+      } catch {}
+    }
+
+    let username = '';
+    if (activeUser?.piUsername && !isInvalidPlaceholder(activeUser.piUsername)) {
+      username = activeUser.piUsername.trim();
+    } else if (storedPiUsername) {
+      username = storedPiUsername;
+    } else if (activeUser?.username && !isInvalidPlaceholder(activeUser.username)) {
+      username = activeUser.username.trim();
+    }
+
+    let userId = '';
+    if (activeUser && activeUser.id && activeUser.id !== 'usr_demo') {
+      userId = activeUser.id;
+    } else if (username) {
+      userId = `usr_pi_${username.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+    }
+
+    const isAuthenticated = Boolean(
+      userId &&
+      username &&
+      !isInvalidPlaceholder(username) &&
+      userId !== 'usr_demo' &&
+      userId !== 'usr_test' &&
+      userId !== 'usr_pioneer_tester'
+    );
+
+    const profileImage = activeUser?.profileImage;
+    const profileEmoji = activeUser?.profileEmoji || (profileImage && profileImage.length <= 4 ? profileImage : '🐼');
+
+    return {
+      isAuthenticated,
+      userId,
+      username: username || 'Pioneer',
+      profileImage,
+      profileEmoji
+    };
+  };
+
+  const isFakeReview = (r?: { userId?: string; username?: string; id?: string } | null): boolean => {
+    if (!r || !r.userId) return true;
+    const uid = r.userId.trim().toLowerCase();
+    const uname = (r.username || '').trim().toLowerCase();
+    const id = (r.id || '').trim().toLowerCase();
+    if (uid === 'usr_demo' || uid === 'usr_test' || uid === 'usr_pioneer_tester') return true;
+    if (uid.startsWith('usr_test') || uid === 'usr_pi_uid_john_123' || uid === 'usr_pi_uid_mary_456') return true;
+    if (uname === 'pipioneer_alex' || uname === 'alex_pi99' || uname === 'demo' || uname === 'guest' || uname === 'anonymous') return true;
+    if (id === 'rev-1' || id === 'rev-2') return true;
+    return false;
+  };
+
   const isSeries = selectedContentType === 'series' || 'seasonsCount' in selectedContent;
   const inList = isInWatchlist(selectedContent.id);
   const isLiked = likedIds.includes(selectedContent.id);
@@ -46,6 +136,13 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
   const [newRating, setNewRating] = useState<number>(9);
   const [newReviewText, setNewReviewText] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState<string | null>(null);
+
+  // Replies state
+  const [activeReplyReviewId, setActiveReplyReviewId] = useState<string | null>(null);
+  const [replyTextMap, setReplyTextMap] = useState<Record<string, string>>({});
+  const [submittingReplyId, setSubmittingReplyId] = useState<string | null>(null);
+  const [replyNotices, setReplyNotices] = useState<Record<string, string>>({});
 
   // Share popup state
   const [showShareModal, setShowShareModal] = useState(false);
@@ -134,12 +231,21 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     fetch(`/api/reviews/${selectedContent.id}`)
       .then(r => r.json())
       .then(data => {
-        if (Array.isArray(data)) setReviews(sortReviewsNewestFirst(data));
+        if (Array.isArray(data)) {
+          const validReviews = data
+            .filter(r => !isFakeReview(r))
+            .map(r => ({
+              ...r,
+              replies: (Array.isArray(r.replies) ? r.replies : []).filter(rep => !isFakeReview(rep))
+            }));
+          setReviews(sortReviewsNewestFirst(validReviews));
+        }
       })
       .catch(() => {});
 
-    // Live sync from Firestore
+    // Live sync from Firestore (reviews and review_replies)
     let unsubscribeReviews: (() => void) | null = null;
+    let unsubscribeReplies: (() => void) | null = null;
     try {
       const q = query(
         collection(db, 'reviews'),
@@ -150,15 +256,31 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
           const fsReviews: ContentRatingReview[] = [];
           snapshot.forEach(docSnap => {
             const d = docSnap.data() as ContentRatingReview;
-            if (d && d.contentId === selectedContent.id && d.approved !== false) {
+            if (d && d.contentId === selectedContent.id && d.approved !== false && !isFakeReview(d)) {
               fsReviews.push({ ...d, id: docSnap.id });
             }
           });
           if (fsReviews.length > 0) {
             setReviews(prev => {
               const map = new Map<string, ContentRatingReview>();
-              for (const r of prev) map.set(r.id, r);
-              for (const r of fsReviews) map.set(r.id, r);
+              for (const r of prev) {
+                if (!isFakeReview(r)) map.set(r.id, r);
+              }
+              for (const r of fsReviews) {
+                const existing = map.get(r.id);
+                const existingReplies = (existing?.replies || []).filter(rep => !isFakeReview(rep));
+                const incomingReplies = (Array.isArray(r.replies) ? r.replies : []).filter(rep => !isFakeReview(rep));
+                const replyMap = new Map<string, ReviewReply>();
+                existingReplies.forEach(rp => replyMap.set(rp.id, rp));
+                incomingReplies.forEach(rp => replyMap.set(rp.id, rp));
+                map.set(r.id, {
+                  ...existing,
+                  ...r,
+                  replies: Array.from(replyMap.values()).sort(
+                    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+                  )
+                });
+              }
               return sortReviewsNewestFirst(Array.from(map.values()));
             });
           }
@@ -166,12 +288,48 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
       }, (err) => {
         console.warn('Notice listening to Firestore reviews:', err);
       });
+
+      const qReplies = query(
+        collection(db, 'review_replies'),
+        where('contentId', '==', selectedContent.id)
+      );
+      unsubscribeReplies = onSnapshot(qReplies, (snapshot) => {
+        if (!snapshot.empty) {
+          const fsReplies: ReviewReply[] = [];
+          snapshot.forEach(docSnap => {
+            const d = docSnap.data() as ReviewReply;
+            if (d && d.id && d.reviewId && !isFakeReview(d)) {
+              fsReplies.push({ ...d, id: docSnap.id });
+            }
+          });
+          if (fsReplies.length > 0) {
+            setReviews(prev => {
+              return prev.map(r => {
+                const matching = fsReplies.filter(rp => rp.reviewId === r.id);
+                if (matching.length === 0) return r;
+                const replyMap = new Map<string, ReviewReply>();
+                (r.replies || []).filter(rep => !isFakeReview(rep)).forEach(rp => replyMap.set(rp.id, rp));
+                matching.forEach(rp => replyMap.set(rp.id, rp));
+                return {
+                  ...r,
+                  replies: Array.from(replyMap.values()).sort(
+                    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+                  )
+                };
+              });
+            });
+          }
+        }
+      }, (err) => {
+        console.warn('Notice listening to Firestore review replies:', err);
+      });
     } catch {
       // offline / fallback
     }
 
     return () => {
       if (unsubscribeReviews) unsubscribeReviews();
+      if (unsubscribeReplies) unsubscribeReplies();
     };
   }, [selectedContent.id, isSeries]);
 
@@ -204,24 +362,34 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
   // Submit a review
   const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newReviewText.trim()) return;
+    setReviewNotice(null);
+
+    const pioneer = resolveActivePioneer(currentUser);
+    if (!pioneer.isAuthenticated) {
+      setReviewNotice('Please authenticate with Pi Network to submit a review.');
+      return;
+    }
+
+    const trimmedText = newReviewText.trim();
+    if (!trimmedText) return;
+
     setSubmittingReview(true);
     try {
       const res = await fetch('/api/reviews', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: currentUser.id,
-          username: getVisiblePiUsername(currentUser),
-          userImage: currentUser.profileImage,
-          profileEmoji: currentUser.profileEmoji || (currentUser.profileImage && currentUser.profileImage.length <= 4 ? currentUser.profileImage : '🐼'),
+          userId: pioneer.userId,
+          username: pioneer.username,
+          userImage: pioneer.profileImage,
+          profileEmoji: pioneer.profileEmoji,
           contentId: selectedContent.id,
           rating: newRating,
-          review: newReviewText.trim()
+          review: trimmedText
         })
       });
       const data = await res.json();
-      if (data.success && data.review) {
+      if (data.success && data.review && !isFakeReview(data.review)) {
         // Also persist to Firestore directly for client-side resilience
         try {
           const revDocRef = doc(db, 'reviews', data.review.id);
@@ -234,19 +402,96 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
         }
 
         setReviews(prev => {
-          const filtered = prev.filter(r => r.userId !== currentUser.id && r.id !== data.review.id);
+          const filtered = prev.filter(r => r.userId !== pioneer.userId && r.id !== data.review.id && !isFakeReview(r));
           return sortReviewsNewestFirst([data.review, ...filtered]);
         });
         setNewReviewText('');
+        setReviewNotice(null);
         if (typeof data.averageRating === 'number') {
           selectedContent.rating = data.averageRating;
         }
         refreshContent();
+      } else if (data.error) {
+        setReviewNotice(data.error);
       }
     } catch (err) {
       console.error(err);
+      setReviewNotice('Failed to post review. Please try again.');
     } finally {
       setSubmittingReview(false);
+    }
+  };
+
+  // Submit a reply to a review
+  const handleReplySubmit = async (e: React.FormEvent, reviewId: string) => {
+    e.preventDefault();
+    const pioneer = resolveActivePioneer(currentUser);
+    if (!pioneer.isAuthenticated) {
+      setReplyNotices(prev => ({ ...prev, [reviewId]: 'Please authenticate with Pi Network to reply.' }));
+      return;
+    }
+    const text = (replyTextMap[reviewId] || '').trim();
+    if (!text || submittingReplyId) return;
+
+    setSubmittingReplyId(reviewId);
+    try {
+      const res = await fetch(`/api/reviews/${reviewId}/reply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text,
+          contentId: selectedContent.id,
+          userId: pioneer.userId,
+          username: pioneer.username,
+          userImage: pioneer.profileImage,
+          profileEmoji: pioneer.profileEmoji
+        })
+      });
+      const data = await res.json();
+      if (data.success && data.reply && !isFakeReview(data.reply)) {
+        // Also persist to Firestore directly for client-side resilience
+        try {
+          const repDocRef = doc(db, 'review_replies', data.reply.id);
+          setDoc(repDocRef, {
+            ...data.reply,
+            serverCreatedAt: serverTimestamp()
+          }, { merge: true }).catch(() => {});
+
+          const revDocRef = doc(db, 'reviews', reviewId);
+          setDoc(revDocRef, {
+            replies: arrayUnion(data.reply),
+            serverUpdatedAt: serverTimestamp()
+          }, { merge: true }).catch(() => {});
+        } catch {
+          // ignore
+        }
+
+        // Optimistically update local review state
+        setReviews(prev => prev.map(r => {
+          if (r.id !== reviewId) return r;
+          const currentReplies = (r.replies || []).filter(rep => !isFakeReview(rep));
+          if (currentReplies.some(x => x.id === data.reply.id)) return r;
+          const updatedReplies = [...currentReplies, data.reply].sort(
+            (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
+          );
+          return { ...r, replies: updatedReplies };
+        }));
+
+        setReplyTextMap(prev => ({ ...prev, [reviewId]: '' }));
+        setActiveReplyReviewId(null);
+        setReplyNotices(prev => {
+          const updated = { ...prev };
+          delete updated[reviewId];
+          return updated;
+        });
+      } else if (data.error) {
+        setReplyNotices(prev => ({ ...prev, [reviewId]: data.error }));
+      }
+    } catch (err) {
+      console.error('Failed submitting review reply:', err);
+      setReplyNotices(prev => ({ ...prev, [reviewId]: 'Failed to send reply. Please try again.' }));
+    } finally {
+      setSubmittingReplyId(null);
     }
   };
 
@@ -767,7 +1012,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
           <div className="pt-6 border-t border-zinc-800/80 space-y-4">
             <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
               <span>Audience Reviews & Community Ratings</span>
-              <span className="text-xs text-zinc-500 font-normal">({reviews.length})</span>
+              <span className="text-xs text-zinc-500 font-normal">
+                ({reviews.length} {reviews.length === 1 ? 'review' : 'reviews'}{reviews.reduce((acc, r) => acc + (r.replies?.length || 0), 0) > 0 ? ` • ${reviews.reduce((acc, r) => acc + (r.replies?.length || 0), 0)} replies` : ''})
+              </span>
             </h2>
 
             {/* Leave a review form */}
@@ -780,8 +1027,8 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                       type="button"
                       key={star}
                       onClick={() => setNewRating(star)}
-                      className={`text-xs px-1.5 py-0.5 rounded ${
-                        newRating >= star ? 'text-amber-400 font-bold' : 'text-zinc-600'
+                      className={`text-xs px-1.5 py-0.5 rounded transition ${
+                        newRating >= star ? 'text-amber-400 font-bold' : 'text-zinc-600 hover:text-zinc-400'
                       }`}
                     >
                       ★ {star}
@@ -795,29 +1042,47 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                   type="text"
                   placeholder="Share your thoughts about this movie or series..."
                   value={newReviewText}
-                  onChange={e => setNewReviewText(e.target.value)}
+                  onChange={e => {
+                    setNewReviewText(e.target.value);
+                    if (reviewNotice) setReviewNotice(null);
+                  }}
                   className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-500"
                 />
                 <button
                   type="submit"
                   disabled={submittingReview || !newReviewText.trim()}
-                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5"
+                  className="px-4 py-2 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Send className="w-3.5 h-3.5" />
+                  {submittingReview ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Send className="w-3.5 h-3.5" />
+                  )}
                   <span>Post</span>
                 </button>
               </div>
+
+              {reviewNotice && (
+                <p className="text-[11px] text-amber-400/90 font-medium pl-1">
+                  {reviewNotice}
+                </p>
+              )}
             </form>
 
             {/* Reviews list */}
             <div className="space-y-3">
               {reviews.length === 0 ? (
-                <p className="text-xs text-zinc-500 italic">No reviews yet. Be the first Pioneer to review!</p>
+                <div className="py-8 px-4 bg-zinc-900/30 rounded-xl border border-zinc-800/40 text-center space-y-1.5">
+                  <MessageCircle className="w-7 h-7 text-zinc-600 mx-auto" />
+                  <p className="text-xs font-medium text-zinc-400">No reviews yet.</p>
+                  <p className="text-[11px] text-zinc-500">Be the first Pioneer to review this {isSeries ? 'series' : 'movie'}!</p>
+                </div>
               ) : (
                 reviews.map(r => (
-                  <div key={r.id} className="p-3.5 bg-zinc-900/40 rounded-xl border border-zinc-800/60 space-y-1.5 text-xs">
+                  <div key={r.id} className="p-3.5 bg-zinc-900/40 rounded-xl border border-zinc-800/60 space-y-2 text-xs">
+                    {/* Review Header: User Info & Rating */}
                     <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <UserAvatar
                           user={{
                             username: r.username,
@@ -828,20 +1093,144 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                           textClass="text-[10px]"
                           isDark={true}
                         />
-                        <span className="font-semibold text-white">{r.username}</span>
+                        <span className="font-semibold text-white truncate">{r.username}</span>
                       </div>
-                      <div className="flex items-center gap-1 text-amber-400 font-bold">
+                      <div className="flex items-center gap-1 text-amber-400 font-bold shrink-0">
                         <Star className="w-3 h-3 fill-amber-400" />
                         <span>{r.rating}/10</span>
                       </div>
                     </div>
+
+                    {/* Review Content */}
                     <p className="text-zinc-300 leading-relaxed pl-7">{r.review}</p>
-                    <div className="pl-7 pt-0.5 flex items-center gap-1.5 text-[10px] text-zinc-400">
-                      <span>{formatReviewDateTime(r.createdAt)}</span>
-                      {r.updatedAt && (
-                        <span className="text-zinc-500 text-[9px]">(edited)</span>
-                      )}
+
+                    {/* Review Footer: Timestamp & Reply Action Button */}
+                    <div className="pl-7 pt-0.5 flex items-center justify-between text-[10px] text-zinc-400">
+                      <div className="flex items-center gap-1.5">
+                        <span>{formatReviewDateTime(r.createdAt)}</span>
+                        {r.updatedAt && (
+                          <span className="text-zinc-500 text-[9px]">(edited)</span>
+                        )}
+                      </div>
+
+                      {/* Reply Button */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const pioneer = resolveActivePioneer(currentUser);
+                          if (!pioneer.isAuthenticated) {
+                            setReplyNotices(prev => ({ ...prev, [r.id]: 'Please authenticate with Pi Network to reply.' }));
+                            return;
+                          }
+                          setActiveReplyReviewId(prev => prev === r.id ? null : r.id);
+                        }}
+                        className="flex items-center gap-1 px-2 py-0.5 rounded-md hover:bg-zinc-800 text-purple-400 hover:text-purple-300 transition font-medium cursor-pointer"
+                        title={`Reply to ${r.username}`}
+                      >
+                        <Reply className="w-3 h-3" />
+                        <span>Reply</span>
+                        {r.replies && r.replies.length > 0 && (
+                          <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-purple-900/60 text-purple-300 text-[9px] font-bold">
+                            {r.replies.length}
+                          </span>
+                        )}
+                      </button>
                     </div>
+
+                    {replyNotices[r.id] && (
+                      <p className="text-[11px] text-amber-400/90 font-medium pl-7 pt-1">
+                        {replyNotices[r.id]}
+                      </p>
+                    )}
+
+                    {/* Active Reply Input Field */}
+                    {activeReplyReviewId === r.id && (
+                      <div className="mt-2.5 pl-7 pt-2.5 border-t border-zinc-800/50">
+                        <form onSubmit={(e) => handleReplySubmit(e, r.id)} className="space-y-2">
+                          <div className="flex items-center justify-between text-[11px] text-zinc-400">
+                            <span className="flex items-center gap-1 text-purple-300">
+                              <CornerDownRight className="w-3 h-3" />
+                              <span>Replying as <strong className="text-white">@{resolveActivePioneer(currentUser).username}</strong></span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setActiveReplyReviewId(null);
+                                setReplyNotices(prev => {
+                                  const c = { ...prev };
+                                  delete c[r.id];
+                                  return c;
+                                });
+                              }}
+                              className="text-zinc-500 hover:text-zinc-300 text-[10px] cursor-pointer"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+
+                          <div className="flex gap-2">
+                            <input
+                              type="text"
+                              placeholder={`Reply to @${r.username}...`}
+                              value={replyTextMap[r.id] || ''}
+                              onChange={(e) => setReplyTextMap(prev => ({ ...prev, [r.id]: e.target.value }))}
+                              maxLength={1000}
+                              className="flex-1 bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-1.5 text-xs text-white placeholder:text-zinc-600 focus:outline-none focus:border-purple-500"
+                              autoFocus
+                            />
+                            <button
+                              type="submit"
+                              disabled={submittingReplyId === r.id || !(replyTextMap[r.id] || '').trim()}
+                              className="px-3.5 py-1.5 bg-purple-600 hover:bg-purple-500 disabled:opacity-50 text-white text-xs font-semibold rounded-lg transition flex items-center gap-1 shrink-0 cursor-pointer"
+                            >
+                              {submittingReplyId === r.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <Send className="w-3 h-3" />
+                              )}
+                              <span>Send</span>
+                            </button>
+                          </div>
+                        </form>
+                      </div>
+                    )}
+
+                    {/* Threaded Replies List Underneath Parent Review */}
+                    {r.replies && r.replies.length > 0 && (
+                      <div className="mt-2.5 pl-4 sm:pl-7 space-y-2 border-l-2 border-purple-500/40 ml-2 sm:ml-3">
+                        {r.replies.map(reply => (
+                          <div
+                            key={reply.id}
+                            className="p-2.5 bg-zinc-950/70 rounded-lg border border-zinc-800/60 space-y-1 text-xs"
+                          >
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <UserAvatar
+                                  user={{
+                                    username: reply.username,
+                                    profileImage: reply.userImage,
+                                    profileEmoji: reply.profileEmoji
+                                  }}
+                                  sizeClass="w-4 h-4"
+                                  textClass="text-[9px]"
+                                  isDark={true}
+                                />
+                                <span className="font-semibold text-purple-200 truncate text-[11px]">{reply.username}</span>
+                                <span className="text-[9px] px-1 py-0.2 rounded bg-purple-950/80 text-purple-400 border border-purple-800/40 font-mono">
+                                  Pioneer
+                                </span>
+                              </div>
+                              <span className="text-[10px] text-zinc-500 shrink-0 ml-2">
+                                {formatReviewDateTime(reply.createdAt)}
+                              </span>
+                            </div>
+                            <p className="text-zinc-300 leading-relaxed pl-5 text-[11px]">
+                              {reply.text}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))
               )}

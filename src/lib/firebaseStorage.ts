@@ -50,8 +50,13 @@ export interface UploadResult {
   durationSeconds?: number;
   assetUrl?: string;
   originalName?: string;
+  isDurable?: boolean;
+  storageType?: 'persistent_cloud_storage' | 'ephemeral_container_disk' | 'external_stream';
 }
 
+/**
+ * Upload a media file via the server upload API with duration & asset metadata.
+ */
 /**
  * Upload a media file via the server upload API with duration & asset metadata.
  */
@@ -63,20 +68,16 @@ async function uploadViaServerApiWithMetadata(
   const token = localStorage.getItem('piflix_admin_token') || '';
   const isCover = folder === 'covers';
 
-  // For very large files (>80MB) that are videos, try chunked upload for maximum resilience
-  if (!isCover && file.size > 80 * 1024 * 1024) {
-    try {
-      return await uploadFileInChunks(file, onProgress);
-    } catch (chunkErr) {
-      console.warn('Chunk upload fallback to standard multipart:', chunkErr);
-    }
+  // For video and episode files (both small and large files >400MB), always use chunked upload
+  // to avoid mobile browser memory exhaustion, connection timeouts, and proxy size limits
+  if (!isCover) {
+    return await uploadFileInChunks(file, onProgress);
   }
 
   const formData = new FormData();
-  const endpoint = isCover ? '/api/admin/upload/cover' : '/api/admin/upload/video';
+  const endpoint = '/api/admin/upload/cover';
   const targetEndpoint = resolveApiUrl(endpoint);
-  const fieldName = isCover ? 'cover' : 'video';
-  formData.append(fieldName, file);
+  formData.append('cover', file);
 
   if (onProgress) onProgress(30);
 
@@ -103,33 +104,29 @@ async function uploadViaServerApiWithMetadata(
       };
     }
   } catch (serverErr) {
-    console.warn('Server upload fallback notice:', serverErr);
+    console.warn('Server cover upload notice:', serverErr);
   }
 
   // If server upload failed for an image file, convert to persistent base64 data URL
-  if (isCover) {
-    return new Promise((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === 'string') {
-          if (onProgress) onProgress(100);
-          resolve({ url: reader.result });
-        } else {
-          resolve({ url: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&auto=format&fit=crop&q=80' });
-        }
-      };
-      reader.onerror = () => {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        if (onProgress) onProgress(100);
+        resolve({ url: reader.result });
+      } else {
         resolve({ url: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&auto=format&fit=crop&q=80' });
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  throw new Error('Upload could not be completed.');
+      }
+    };
+    reader.onerror = () => {
+      resolve({ url: 'https://images.unsplash.com/photo-1536440136628-849c177e76a1?w=800&auto=format&fit=crop&q=80' });
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 /**
- * Robust chunked uploader for large media files (up to 2GB) with retry resilience
+ * Robust chunked uploader for media files (supporting files >400MB up to 2GB) with retry resilience
  */
 async function uploadFileInChunks(
   file: File,
@@ -137,8 +134,14 @@ async function uploadFileInChunks(
 ): Promise<UploadResult> {
   const token = localStorage.getItem('piflix_admin_token') || 'admin_session';
   const chunkSize = 10 * 1024 * 1024; // 10MB per chunk
-  const totalChunks = Math.ceil(file.size / chunkSize);
+  const totalChunks = Math.max(1, Math.ceil(file.size / chunkSize));
   const uploadId = `up_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+
+  // Pre-detect video duration in browser from file metadata headers so server doesn't block on 400MB scan
+  let durationInfo: { durationMinutes: number; durationSeconds: number } | null = null;
+  try {
+    durationInfo = await detectBrowserVideoDuration(file);
+  } catch {}
 
   let finalResult: UploadResult | null = null;
   const chunkEndpoint = resolveApiUrl('/api/admin/upload/chunk');
@@ -151,7 +154,7 @@ async function uploadFileInChunks(
     let lastErr: any = null;
     let chunkSucceeded = false;
 
-    // Retry each chunk up to 3 times on flaky network conditions
+    // Retry each chunk up to 3 times on flaky mobile network conditions
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
         const res = await fetch(chunkEndpoint, {
@@ -163,7 +166,9 @@ async function uploadFileInChunks(
             'x-upload-id': uploadId,
             'x-chunk-index': String(chunkIndex),
             'x-total-chunks': String(totalChunks),
-            'x-original-name': encodeURIComponent(file.name)
+            'x-original-name': encodeURIComponent(file.name),
+            'x-duration-seconds': String(durationInfo?.durationSeconds || 0),
+            'x-duration-minutes': String(durationInfo?.durationMinutes || 0)
           },
           body: chunkBlob
         });
@@ -176,14 +181,14 @@ async function uploadFileInChunks(
         const data = await res.json();
         chunkSucceeded = true;
 
-        const progress = Math.round(((chunkIndex + 1) / totalChunks) * 100);
+        const progress = Math.min(99, Math.round(((chunkIndex + 1) / totalChunks) * 100));
         if (onProgress) onProgress(progress);
 
         if (data.completed && data.url) {
           finalResult = {
             url: data.url,
-            durationMinutes: data.durationMinutes || undefined,
-            durationSeconds: data.durationSeconds || undefined,
+            durationMinutes: data.durationMinutes || durationInfo?.durationMinutes || undefined,
+            durationSeconds: data.durationSeconds || durationInfo?.durationSeconds || undefined,
             originalName: data.originalName || file.name
           };
         }
@@ -195,15 +200,16 @@ async function uploadFileInChunks(
     }
 
     if (!chunkSucceeded) {
-      throw lastErr || new Error(`Chunk ${chunkIndex + 1}/${totalChunks} upload failed after 3 attempts`);
+      throw lastErr || new Error(`Upload of part ${chunkIndex + 1}/${totalChunks} failed after 3 attempts. Please check network connection.`);
     }
   }
 
   if (finalResult) {
+    if (onProgress) onProgress(100);
     return finalResult;
   }
 
-  throw new Error('Chunk assembly did not return complete media file');
+  throw new Error('Chunk assembly did not complete properly on storage. Please retry.');
 }
 
 /**
@@ -240,112 +246,9 @@ export function detectBrowserVideoDuration(file: File): Promise<{ durationMinute
 }
 
 /**
- * Upload video file directly into persistent Firestore chunks and record master file document.
- * This guarantees the video survives all container restarts, Cloud Run scaling, and deployments.
- */
-export async function uploadVideoToPersistentFirestore(
-  file: File,
-  onProgress?: (percentage: number) => void
-): Promise<UploadResult> {
-  const duration = await detectBrowserVideoDuration(file);
-  const cleanBase = file.name.replace(/[^a-zA-Z0-9_-]/g, '_').substring(0, 40);
-  const fileId = `vid_${Date.now()}_${cleanBase}`;
-  const CHUNK_SIZE = 600 * 1024; // 600 KB per chunk (fits comfortably under Firestore 1MB doc limit)
-  const totalChunks = Math.ceil(file.size / CHUNK_SIZE);
-
-  const readBlobAsBase64 = (blob: Blob): Promise<string> => {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const res = reader.result as string;
-        const commaIdx = res.indexOf(',');
-        resolve(commaIdx >= 0 ? res.substring(commaIdx + 1) : res);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
-    });
-  };
-
-  let uploadedBytes = 0;
-  const concurrency = 3;
-
-  for (let i = 0; i < totalChunks; i += concurrency) {
-    const batchPromises = [];
-    for (let j = 0; j < concurrency && (i + j) < totalChunks; j++) {
-      const chunkIdx = i + j;
-      const start = chunkIdx * CHUNK_SIZE;
-      const end = Math.min(start + CHUNK_SIZE, file.size);
-      const chunkBlob = file.slice(start, end);
-
-      const p = (async () => {
-        const base64Data = await readBlobAsBase64(chunkBlob);
-        const chunkRef = doc(db, 'video_files', fileId, 'chunks', `chunk_${chunkIdx}`);
-        let lastErr;
-        for (let attempt = 0; attempt < 3; attempt++) {
-          try {
-            await setDoc(chunkRef, {
-              index: chunkIdx,
-              start,
-              end: end - 1,
-              size: chunkBlob.size,
-              data: base64Data
-            });
-            uploadedBytes += chunkBlob.size;
-            if (onProgress) {
-              const pct = Math.min(98, Math.round((uploadedBytes / file.size) * 100));
-              onProgress(pct);
-            }
-            return;
-          } catch (e) {
-            lastErr = e;
-            await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
-          }
-        }
-        throw lastErr || new Error(`Failed to upload chunk ${chunkIdx}`);
-      })();
-      batchPromises.push(p);
-    }
-    await Promise.all(batchPromises);
-  }
-
-  // Write master document
-  const fileRef = doc(db, 'video_files', fileId);
-  await setDoc(fileRef, {
-    fileId,
-    filename: file.name,
-    mimeType: file.type || 'video/mp4',
-    fileSize: file.size,
-    chunkSize: CHUNK_SIZE,
-    totalChunks,
-    durationSeconds: duration.durationSeconds,
-    durationMinutes: duration.durationMinutes,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  });
-
-  // Prime server disk cache in background
-  const token = localStorage.getItem('piflix_admin_token') || '';
-  fetch('/api/admin/video/cache', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'Authorization': `Bearer ${token}`
-    },
-    body: JSON.stringify({ fileId })
-  }).catch(() => {});
-
-  if (onProgress) onProgress(100);
-
-  return {
-    url: `/api/media/videos/${fileId}`,
-    durationMinutes: duration.durationMinutes,
-    durationSeconds: duration.durationSeconds,
-    originalName: file.name
-  };
-}
-
-/**
  * Upload media file returning full metadata including duration for videos.
+ * If Firebase Cloud Storage bucket is provisioned, uploads directly to Google Cloud Storage.
+ * If Firebase Cloud Storage is not yet activated, falls back seamlessly to the server chunked pipeline.
  */
 export async function uploadMediaWithMetadata(
   file: File,
@@ -357,10 +260,11 @@ export async function uploadMediaWithMetadata(
   }
 
   const isVideo = folder === 'videos' || folder === 'episodes';
-
-  // For video and episode uploads, use high-speed server pipeline with verified persistence
+  let durationInfo: { durationMinutes: number; durationSeconds: number } | null = null;
   if (isVideo) {
-    return await uploadViaServerApiWithMetadata(file, folder, onProgress);
+    try {
+      durationInfo = await detectBrowserVideoDuration(file);
+    } catch {}
   }
 
   const reachable = await isStorageReachable();
@@ -374,13 +278,8 @@ export async function uploadMediaWithMetadata(
 
       const downloadUrl = await new Promise<string>((resolve, reject) => {
         const uploadTask = uploadBytesResumable(storageRef, file, {
-          contentType: file.type || undefined
+          contentType: file.type || (isVideo ? 'video/mp4' : undefined)
         });
-
-        const safetyTimer = setTimeout(() => {
-          try { uploadTask.cancel(); } catch {}
-          reject(new Error('Firebase Storage timeout, switching to server fallback.'));
-        }, 4000);
 
         uploadTask.on(
           'state_changed',
@@ -391,11 +290,9 @@ export async function uploadMediaWithMetadata(
             }
           },
           (error) => {
-            clearTimeout(safetyTimer);
             reject(error);
           },
           async () => {
-            clearTimeout(safetyTimer);
             try {
               const url = await getDownloadURL(uploadTask.snapshot.ref);
               resolve(url);
@@ -406,13 +303,35 @@ export async function uploadMediaWithMetadata(
         );
       });
 
-      return { url: downloadUrl };
+      return {
+        url: downloadUrl,
+        durationMinutes: durationInfo?.durationMinutes,
+        durationSeconds: durationInfo?.durationSeconds,
+        originalName: file.name,
+        isDurable: true,
+        storageType: 'persistent_cloud_storage'
+      };
     } catch {
-      return uploadViaServerApiWithMetadata(file, folder, onProgress);
+      // Fall back to server upload pipeline if client direct upload fails
+      const fallbackResult = await uploadViaServerApiWithMetadata(file, folder, onProgress);
+      return {
+        ...fallbackResult,
+        durationMinutes: fallbackResult.durationMinutes || durationInfo?.durationMinutes,
+        durationSeconds: fallbackResult.durationSeconds || durationInfo?.durationSeconds,
+        isDurable: false,
+        storageType: 'ephemeral_container_disk'
+      };
     }
   }
 
-  return uploadViaServerApiWithMetadata(file, folder, onProgress);
+  const result = await uploadViaServerApiWithMetadata(file, folder, onProgress);
+  return {
+    ...result,
+    durationMinutes: result.durationMinutes || durationInfo?.durationMinutes,
+    durationSeconds: result.durationSeconds || durationInfo?.durationSeconds,
+    isDurable: false,
+    storageType: 'ephemeral_container_disk'
+  };
 }
 
 /**

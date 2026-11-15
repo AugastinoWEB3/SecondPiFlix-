@@ -37,7 +37,7 @@
       "announcements": true,
       "subscription": true
     },
-    "subscriptionExpiry": "2029-04-27T00:51:33.605Z"
+    "subscriptionExpiry": "2030-07-26T00:51:33.605Z"
   },
   {
     "id": "usr_pi_88918cf6-a9eb-4e85-8ee9-8d4a7ca61a2b",
@@ -49,7 +49,7 @@
     "premiumStatus": true,
     "subscriptionPlan": "monthly",
     "piUsername": "Augastino",
-    "piUserId": "88918cf6-a9eb-4e85-8ee9-8d4a7ca61a2b",
+    "piUserId": "uid_aug_101",
     "piWalletAddress": "GDDB29AB29...PI",
     "createdAt": "2026-09-30T00:51:33.605Z",
     "notificationSettings": {
@@ -58,6 +58,6 @@
       "announcements": true,
       "subscription": true
     },
-    "subscriptionExpiry": "2029-04-27T00:51:33.605Z"
+    "subscriptionExpiry": "2030-07-26T00:51:33.605Z"
   }
 ]
