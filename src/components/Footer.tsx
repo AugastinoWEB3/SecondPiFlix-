@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PiFlixLogo } from './PiFlixLogo';
 import { useApp } from '../context/AppContext';
-import { Shield, Mail, FileText, Heart, Globe, ExternalLink } from 'lucide-react';
+import { Shield, Mail, FileText, Heart, Globe } from 'lucide-react';
 
 export const Footer: React.FC = () => {
   const { setActiveTab, settings, theme } = useApp();
@@ -64,7 +64,7 @@ export const Footer: React.FC = () => {
 
           {/* Monetization & Pioneer */}
           <div className="space-y-2">
-            <h4 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>Pi Network</h4>
+            <h4 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>VIP SUBSCRIPTIONS</h4>
             <ul className="space-y-2 text-xs">
               <li>
                 <button onClick={() => setActiveTab('premium')} className="text-amber-600 dark:text-amber-400 hover:underline transition font-semibold">
@@ -76,12 +76,6 @@ export const Footer: React.FC = () => {
               </li>
               <li>
                 <span className={isDark ? 'text-zinc-400' : 'text-slate-500'}>Annual: {settings.annualPricePi} Pi</span>
-              </li>
-              <li>
-                <a href="https://minepi.com" target="_blank" rel="noreferrer" className="hover:text-purple-500 flex items-center gap-1">
-                  <span>Pi Core Team</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
               </li>
             </ul>
           </div>
@@ -126,7 +120,7 @@ export const Footer: React.FC = () => {
               <span>for Pioneers</span>
             </span>
             <span>•</span>
-            <span>Pi Network Ecosystem Verified</span>
+            <span>Everything in one place.</span>
           </div>
         </div>
       </div>

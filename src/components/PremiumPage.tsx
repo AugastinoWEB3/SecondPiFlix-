@@ -22,7 +22,7 @@ export const PremiumPage: React.FC = () => {
         <h1 className={`text-3xl sm:text-5xl font-black tracking-tight leading-tight ${
           isDark ? 'text-white' : 'text-slate-900'
         }`}>
-          Stream Without Limits. Powered by <span className="bg-gradient-to-r from-purple-500 via-pink-500 to-amber-500 bg-clip-text text-transparent">Pi Network</span>.
+          Stream Without Limits. <span className="bg-gradient-to-r from-purple-500 via-pink-500 to-amber-500 bg-clip-text text-transparent">Explore more</span>.
         </h1>
 
         <p className={`text-sm sm:text-base leading-relaxed max-w-2xl mx-auto ${

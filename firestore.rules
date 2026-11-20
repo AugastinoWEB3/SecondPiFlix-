@@ -222,5 +222,105 @@ service cloud.firestore {
       allow create, update: if true;
       allow delete: if isAdmin();
     }
+
+    // =========================================================================
+    // PiFlix+ News Feed & Pioneer Community Security Rules
+    // =========================================================================
+    function isNonDemoPioneer(data) {
+      return data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userId != 'usr_demo' &&
+             data.userId != 'usr_test' &&
+             data.userId != 'usr_pioneer_tester' &&
+             data.username is string && data.username.size() > 0 && data.username.size() <= 128 &&
+             data.username != 'PiPioneer_Alex' &&
+             data.username != 'alex_pi99' &&
+             data.username != 'Guest' &&
+             data.username != 'Anonymous';
+    }
+
+    function isValidNewsPost(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.title is string && data.title.size() > 0 && data.title.size() <= 300 &&
+             data.contentHtml is string && data.contentHtml.size() <= 100000 &&
+             data.status is string && (data.status == 'draft' || data.status == 'published') &&
+             data.authorId is string && data.authorId.size() > 0 && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() > 0 && data.authorName.size() <= 128 &&
+             data.likesCount is number && data.likesCount >= 0 &&
+             data.commentsCount is number && data.commentsCount >= 0 &&
+             data.createdAt is string && data.createdAt.size() <= 100 &&
+             data.updatedAt is string && data.updatedAt.size() <= 100;
+    }
+
+    function isValidNewsComment(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.postId is string && data.postId.size() > 0 && data.postId.size() <= 128 &&
+             isNonDemoPioneer(data) &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 2000 &&
+             data.likesCount is number && data.likesCount >= 0 &&
+             data.createdAt is string && data.createdAt.size() <= 100;
+    }
+
+    function isValidNewsReply(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.postId is string && data.postId.size() > 0 && data.postId.size() <= 128 &&
+             data.commentId is string && data.commentId.size() > 0 && data.commentId.size() <= 128 &&
+             isNonDemoPioneer(data) &&
+             data.text is string && data.text.size() > 0 && data.text.size() <= 2000 &&
+             data.likesCount is number && data.likesCount >= 0 &&
+             data.createdAt is string && data.createdAt.size() <= 100;
+    }
+
+    function isValidNewsLike(data) {
+      return data.id is string && data.id.size() > 0 && data.id.size() <= 200 &&
+             data.postId is string && data.postId.size() > 0 && data.postId.size() <= 128 &&
+             isNonDemoPioneer(data) &&
+             data.createdAt is string && data.createdAt.size() <= 100;
+    }
+
+    // News Posts: Published posts are publicly readable; drafts & all mutations strictly Admin-only
+    match /news_posts/{postId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow create, update: if isAdmin() && isValidId(postId) && isValidNewsPost(incoming());
+      allow delete: if isAdmin();
+    }
+
+    // News Post Likes: Public read for real-time counts, strictly validated Pioneer writes
+    match /news_likes/{likeId} {
+      allow read: if true;
+      allow create: if isValidId(likeId) && isValidNewsLike(incoming());
+      allow delete: if isAdmin() || isValidId(likeId);
+      allow update: if isAdmin();
+    }
+
+    // News Comments: Public read, authenticated non-demo Pioneer create, Admin delete
+    match /news_comments/{commentId} {
+      allow read: if true;
+      allow create: if isValidId(commentId) && isValidNewsComment(incoming());
+      allow update: if isAdmin() || (isValidId(commentId) && isValidNewsComment(incoming()));
+      allow delete: if isAdmin();
+    }
+
+    // News Comment Replies: Public read, authenticated non-demo Pioneer create, Admin delete
+    match /news_comment_replies/{replyId} {
+      allow read: if true;
+      allow create: if isValidId(replyId) && isValidNewsReply(incoming());
+      allow update: if isAdmin() || (isValidId(replyId) && isValidNewsReply(incoming()));
+      allow delete: if isAdmin();
+    }
+
+    // News Comment Likes & Reply Likes: Public read, strictly validated Pioneer writes
+    match /news_comment_likes/{likeId} {
+      allow read: if true;
+      allow create: if isValidId(likeId) && isValidNewsLike(incoming());
+      allow delete: if isAdmin() || isValidId(likeId);
+      allow update: if isAdmin();
+    }
+
+    match /news_reply_likes/{likeId} {
+      allow read: if true;
+      allow create: if isValidId(likeId) && isValidNewsLike(incoming());
+      allow delete: if isAdmin() || isValidId(likeId);
+      allow update: if isAdmin();
+    }
   }
 }

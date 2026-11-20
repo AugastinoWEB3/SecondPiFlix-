@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import {
-  Search, Bell, Sparkles, Sun, Moon, Shield, User as UserIcon, LogOut, Check, Film, Tv, TrendingUp, Bookmark, Loader2, AlertCircle, X, Globe, ArrowLeft
+  Search, Bell, Sparkles, Sun, Moon, Shield, Newspaper, User as UserIcon, LogOut, Check, Film, Tv, TrendingUp, Bookmark, Loader2, AlertCircle, X, Globe, ArrowLeft
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { PiFlixLogo } from './PiFlixLogo';
@@ -197,6 +197,23 @@ export const Navbar: React.FC = () => {
               }`}
             />
           </div>
+
+          {/* News Feed icon-only shortcut immediately to the LEFT of Admin Sign In shield */}
+          <button
+            id="navbar-news-btn"
+            onClick={() => setActiveTab('news')}
+            className={`p-2 rounded-xl transition ${
+              activeTab === 'news'
+                ? 'bg-purple-600 text-white'
+                : isDark
+                ? 'text-zinc-400 hover:text-white hover:bg-zinc-800'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+            }`}
+            title="News"
+            aria-label="News"
+          >
+            <Newspaper className="w-4 h-4" />
+          </button>
 
           {/* Admin Dashboard shortcut */}
           <button

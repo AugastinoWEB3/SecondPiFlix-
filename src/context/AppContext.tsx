@@ -54,8 +54,8 @@ interface AppContextType {
   applyPublishedRelease: (release: PublishedRelease) => void;
 
   // Navigation / Views
-  activeTab: 'home' | 'movies' | 'series' | 'trending' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile';
-  setActiveTab: (tab: 'home' | 'movies' | 'series' | 'trending' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile') => void;
+  activeTab: 'home' | 'movies' | 'series' | 'trending' | 'news' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile';
+  setActiveTab: (tab: 'home' | 'movies' | 'series' | 'trending' | 'news' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile') => void;
 
   // Details Modal
   selectedContent: Movie | TVSeries | null;
@@ -269,7 +269,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {}
     return Array.isArray(sampleSeries) ? sampleSeries : [];
   });
-  const [activeTab, setActiveTab] = useState<'home' | 'movies' | 'series' | 'trending' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile'>('home');
+  const [activeTab, setActiveTab] = useState<'home' | 'movies' | 'series' | 'trending' | 'news' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile'>('home');
 
   const [selectedContent, setSelectedContent] = useState<Movie | TVSeries | null>(null);
   const [selectedContentType, setSelectedContentType] = useState<ContentType>('movie');

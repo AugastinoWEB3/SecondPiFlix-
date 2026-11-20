@@ -186,6 +186,109 @@
         "updatedAt": { "type": "string", "maxLength": 100 }
       },
       "required": ["reviewId", "contentId", "userId", "username", "text", "createdAt"]
+    },
+    "news_posts": {
+      "title": "NewsPost",
+      "description": "Administrator-published PiFlix+ news articles with rich HTML, images, and short videos",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 300 },
+        "contentHtml": { "type": "string", "maxLength": 100000 },
+        "plainText": { "type": "string", "maxLength": 50000 },
+        "images": { "type": "array" },
+        "videos": { "type": "array" },
+        "authorId": { "type": "string", "maxLength": 128 },
+        "authorName": { "type": "string", "maxLength": 128 },
+        "authorRole": { "type": "string", "enum": ["admin"] },
+        "status": { "type": "string", "enum": ["draft", "published"] },
+        "publishedAt": { "type": "string", "maxLength": 100 },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 },
+        "likesCount": { "type": "number" },
+        "commentsCount": { "type": "number" }
+      },
+      "required": ["id", "title", "contentHtml", "authorId", "authorName", "status", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "news_likes": {
+      "title": "NewsLike",
+      "description": "Single-per-Pioneer like record for a published news post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "postId", "userId", "username", "createdAt"]
+    },
+    "news_comments": {
+      "title": "NewsComment",
+      "description": "Authenticated Pioneer comment on a published news post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "userImage": { "type": "string", "maxLength": 1000 },
+        "profileEmoji": { "type": "string", "maxLength": 20 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "likesCount": { "type": "number" },
+        "repliesCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "postId", "userId", "username", "text", "likesCount", "createdAt"]
+    },
+    "news_comment_replies": {
+      "title": "NewsReply",
+      "description": "Authenticated Pioneer reply nested under a news comment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "commentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "userImage": { "type": "string", "maxLength": 1000 },
+        "profileEmoji": { "type": "string", "maxLength": 20 },
+        "text": { "type": "string", "maxLength": 2000 },
+        "likesCount": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 100 },
+        "updatedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "postId", "commentId", "userId", "username", "text", "likesCount", "createdAt"]
+    },
+    "news_comment_likes": {
+      "title": "NewsCommentLike",
+      "description": "Single-per-Pioneer like record for a news comment",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "commentId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "postId", "commentId", "userId", "username", "createdAt"]
+    },
+    "news_reply_likes": {
+      "title": "NewsReplyLike",
+      "description": "Single-per-Pioneer like record for a news comment reply",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 200 },
+        "postId": { "type": "string", "maxLength": 128 },
+        "commentId": { "type": "string", "maxLength": 128 },
+        "replyId": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "username": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "postId", "commentId", "replyId", "userId", "username", "createdAt"]
     }
   },
   "firestore": {
@@ -224,6 +327,30 @@
     "/review_replies/{replyId}": {
       "schema": "review_replies",
       "description": "Persistent user replies attached to audience reviews and comments"
+    },
+    "/news_posts/{postId}": {
+      "schema": "news_posts",
+      "description": "Admin-managed news articles and updates with rich formatting and media"
+    },
+    "/news_likes/{likeId}": {
+      "schema": "news_likes",
+      "description": "Unique per-Pioneer likes on news posts"
+    },
+    "/news_comments/{commentId}": {
+      "schema": "news_comments",
+      "description": "Authenticated Pioneer comments on news posts"
+    },
+    "/news_comment_replies/{replyId}": {
+      "schema": "news_comment_replies",
+      "description": "Authenticated Pioneer replies under news comments"
+    },
+    "/news_comment_likes/{likeId}": {
+      "schema": "news_comment_likes",
+      "description": "Unique per-Pioneer likes on news comments"
+    },
+    "/news_reply_likes/{likeId}": {
+      "schema": "news_reply_likes",
+      "description": "Unique per-Pioneer likes on news comment replies"
     }
   }
 }

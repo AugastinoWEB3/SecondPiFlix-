@@ -4,7 +4,7 @@ import {
   Save, Sparkles, Sliders, ShieldCheck, CheckCircle2, AlertTriangle, Search,
   Radio, Layers, Check, X, RefreshCw, Upload, Play, Lock, Unlock,
   Image as ImageIcon, FileVideo, Filter, ExternalLink, LogOut, KeyRound, ArrowUpDown,
-  Mail, Calendar, Globe, TrendingUp, Award, UploadCloud, FolderUp, Send
+  Mail, Calendar, Globe, TrendingUp, Award, UploadCloud, FolderUp, Send, Newspaper
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { ContentItem, Movie, TVSeries, User, VisitorAnalyticsData, PublishedRelease, SubtitleTrack } from '../types';
@@ -14,6 +14,7 @@ import { uploadMediaToStorage, uploadMediaWithMetadata, deleteMediaFromStorage, 
 import { UserAvatar } from './UserAvatar';
 import { AdminSupportInbox } from './AdminSupportInbox';
 import { AdminSubtitleManager } from './AdminSubtitleManager';
+import { AdminNewsManager } from './AdminNewsManager';
 import { fetchSupportStatus } from '../lib/supportEmailApi';
 import { resolveApiUrl } from '../lib/apiConfig';
 
@@ -108,7 +109,7 @@ export const AdminDashboard: React.FC = () => {
   const [isGoogleAuthenticating, setIsGoogleAuthenticating] = useState(false);
 
   // Admin Dashboard views
-  const [adminSection, setAdminSection] = useState<'content' | 'overview' | 'users' | 'support' | 'settings' | 'admins'>('content');
+  const [adminSection, setAdminSection] = useState<'content' | 'news' | 'overview' | 'users' | 'support' | 'settings' | 'admins'>('content');
   const [supportUnreadCount, setSupportUnreadCount] = useState<number>(0);
   const [overviewStats, setOverviewStats] = useState<any>(null);
   const [visitorAnalytics, setVisitorAnalytics] = useState<VisitorAnalyticsData | null>(null);
@@ -1524,6 +1525,18 @@ export const AdminDashboard: React.FC = () => {
         </button>
 
         <button
+          onClick={() => setAdminSection('news')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
+            adminSection === 'news'
+              ? 'bg-purple-600 text-white shadow-md shadow-purple-900/40'
+              : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+          }`}
+        >
+          <Newspaper className="w-4 h-4" />
+          <span>News & Updates</span>
+        </button>
+
+        <button
           onClick={() => setAdminSection('overview')}
           className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition shrink-0 ${
             adminSection === 'overview'
@@ -2606,6 +2619,11 @@ export const AdminDashboard: React.FC = () => {
           currentUserEmail={currentUser.email || 'admin@piflixplus.network'}
         />
       )}
+
+      {/* ---------------------------------------------------------------------- */}
+      {/* TAB 7: NEWS FEED & PIONEER UPDATES MANAGEMENT                          */}
+      {/* ---------------------------------------------------------------------- */}
+      {adminSection === 'news' && <AdminNewsManager />}
 
       {/* ---------------------------------------------------------------------- */}
       {/* MODAL: UPLOAD & EDIT CONTENT (Requirements 1 to 13, 16, 17)            */}

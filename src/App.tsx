@@ -13,6 +13,7 @@ import { SearchPage } from './components/SearchPage';
 import { WatchlistPage } from './components/WatchlistPage';
 import { PremiumPage } from './components/PremiumPage';
 import { AdminDashboard } from './components/AdminDashboard';
+import { NewsFeedPage } from './components/NewsFeedPage';
 import { MovieCard } from './components/MovieCard';
 import { Flame, Film, Tv, Sparkles, Compass, Star, TrendingUp, Play, Bell } from 'lucide-react';
 import { Movie, TVSeries } from './types';
@@ -37,7 +38,26 @@ const MainAppContent: React.FC = () => {
   } = useApp();
 
   const [contentUnavailable, setContentUnavailable] = React.useState(false);
+  const [highlightedNewsPostId, setHighlightedNewsPostId] = React.useState<string | null>(null);
   const handledDeepLinkRef = React.useRef<string | null>(null);
+
+  // News Feed Deep-Link Resolver (?tab=news&news=<postId> or ?news=<postId>)
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const searchParams = new URLSearchParams(window.location.search);
+      const newsPostId = searchParams.get('news') || searchParams.get('newsPost');
+      const tabParam = searchParams.get('tab');
+      if (newsPostId) {
+        setHighlightedNewsPostId(newsPostId);
+        setActiveTab('news');
+      } else if (tabParam === 'news') {
+        setActiveTab('news');
+      }
+    } catch {
+      // ignore URL parse issues
+    }
+  }, [setActiveTab]);
 
   // Public visitor analytics session recording (ignores admin sessions, deduplicates refreshes)
   useEffect(() => {
@@ -453,7 +473,15 @@ const MainAppContent: React.FC = () => {
         {/* VIEW 7: PREMIUM SUBSCRIPTION */}
         {activeTab === 'premium' && <PremiumPage />}
 
-        {/* VIEW 8: ADMIN CMS DASHBOARD */}
+        {/* VIEW 8: NEWS FEED & PIONEER COMMUNITY */}
+        {activeTab === 'news' && (
+          <NewsFeedPage
+            highlightedPostId={highlightedNewsPostId}
+            onClearHighlightedPost={() => setHighlightedNewsPostId(null)}
+          />
+        )}
+
+        {/* VIEW 9: ADMIN CMS DASHBOARD */}
         {activeTab === 'admin' && <AdminDashboard />}
       </main>
       </ErrorBoundary>

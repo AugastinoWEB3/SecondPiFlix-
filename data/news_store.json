@@ -1,0 +1,277 @@
+{
+  "newsPosts": [
+    {
+      "videos": [],
+      "contentHtml": "<h2><u><b>Day 1</b></u></h2><h3><u><b>Kicks Off With Major Developer Platform Updates, Ecosystem Initiatives, and App Showcases</b></u></h3><div><br /></div><h3><b><i>Muhtasari wa Kilichojadiliwa Siku ya Kwanza (Tarehe 17/11/2026):</i></b></h3><div><br /></div><div>​<b>Maboresho ya Jukwaa la Waendelezaji (Developer Platform Updates): Timu ya Pi Core (pamoja na waanzilishi Nicolas Kokkalis na Chengdiao Fan) iliwasilisha maboresho ya zana za kujengea programu, ikiwemo Pi App Studio, SoloHost, na Developer Portal zinazorahisisha ujenzi wa dApps.</b></div><div><br /></div><div>​<b>1. Zana Mpya za Kuwezesha Wasanidi Programu (AI-Assisted Tools &amp; Developer Console)</b></div><div><b>​● Konsole Mpya ya Wasanidi Programu: Imezinduliwa kuwapa watengenezaji wa programu mahali pamoja pa kusimamia programu, nyaraka, na rasilimali zote.</b></div><div><b>● ​Matumizi ya AI (MCP Server): Mfumo mpya wa Model Context Protocol (MCP) unaruhusu AI agents kuunganishwa moja kwa moja na Pi platform kusaidia kuunda, kusajili, na kuunganisha programu kwa kasi kubwa kuliko ilivyokuwa awali.</b></div><div><b><br /></b></div><div><b>2. Mikataba Mahiri na Mifumo ya Malipo (Subscriptions &amp; X42 Payments)</b></div><div><b>● ​Usajili wa Mara kwa Mara (Onchain Subscriptions): Wasanidi programu sasa wanaweza kutumia smart contracts kuweka huduma za malipo ya mwezi au wiki kwa watumiaji (kama vile michezo au huduma za mtandaoni) bila kulazimika kuidhinisha kila malipo mara kwa mara </b></div><div><b>● ​X42 Payment Standard: Ushirikiano wa malipo unaoruhusu AI agents, programu, na roboti kulipia huduma moja kwa moja kwa kutumia Test Pi kupitia mtandao huo.</b></div><div><b><br /></b></div><div><b>3. Maendeleo ya Michezo na Jukwaa la City Games</b></div><div><b>● ​Kulikuwa na mahojiano na Jeremy (Mwanzilishi mwenza wa City Games) ambapo alieleza mafanikio ya jukwaa lao la HTML5 ndani ya Pi Browser.</b></div><div><b>● ​Takwimu: City Games ina michezo karibu 70, akaunti zaidi ya 350,000, na wastani wa wachezaji 40,000 kila siku huku wakidhibiti kiwango kizuri cha urudishaji wa wachezaji (retention rate).</b></div><div><b><br /></b></div><div><b>​4. Mikakati ya Baadaye na Matangazo Maalum</b></div><div><b>● ​Pi Launchpad &amp; DEX: Mpango wa kuleta Launchpad na Automated Market Maker (AMM) kwenye Mainnet ifikapo robo ya kwanza ya mwaka 2027 (Q1 2027) .</b></div><div><b>​● Mpango wa Masoko na Tuzo: Pi Foundation ilitangaza bajeti maalum ya masoko kusaidia programu zenye ubora kukuza watumiaji wao, pamoja na kutangaza kuanza kwa mashindano ya Pi Hackathon yenye zawadi zenye thamani ya hadi USDT 200,000 kuanzia tarehe 19 Novemba .</b></div><div><b><br /></b></div><div><b>#PiFlix+  #Pi Network Ecosystem </b></div><div><br /></div>",
+      "images": [
+        {
+          "type": "image",
+          "url": "https://i.postimg.cc/W3LMrMBs/Screenshot-20261117-183419.png",
+          "originalName": "Screenshot-20261117-183419.png",
+          "id": "nimg_url_1795013168535_aa7c",
+          "mimeType": "image/png",
+          "sourceType": "external_url",
+          "provider": "external_image",
+          "storageType": "external_url"
+        },
+        {
+          "id": "nimg_url_1795013269513_jmgt",
+          "mimeType": "image/jpeg",
+          "url": "https://i.postimg.cc/j5vq4TWR/IMG-20261108-WA0015.jpg",
+          "storageType": "external_url",
+          "originalName": "IMG-20261108-WA0015.jpg",
+          "provider": "external_image",
+          "sourceType": "external_url",
+          "type": "image"
+        }
+      ],
+      "commentsCount": 5,
+      "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "authorName": "PiFlix+",
+      "status": "published",
+      "authorRole": "admin",
+      "id": "news_1795013280917_mipqp",
+      "createdAt": "2026-11-18T14:48:00.917Z",
+      "publishedAt": "2026-11-18T14:48:00.917Z",
+      "title": "Pi Ecosystem Summit 2026",
+      "likesCount": 3,
+      "plainText": "Day 1\nKicks Off With Major Developer Platform Updates, Ecosystem Initiatives, and App Showcases\n\nMuhtasari wa Kilichojadiliwa Siku ya Kwanza (Tarehe 17/11/2026):\n\n​Maboresho ya Jukwaa la Waendelezaji (Developer Platform Updates): Timu ya Pi Core (pamoja na waanzilishi Nicolas Kokkalis na Chengdiao Fan) iliwasilisha maboresho ya zana za kujengea programu, ikiwemo Pi App Studio, SoloHost, na Developer Portal zinazorahisisha ujenzi wa dApps.\n\n​1. Zana Mpya za Kuwezesha Wasanidi Programu (AI-Assisted Tools & Developer Console)\n​● Konsole Mpya ya Wasanidi Programu: Imezinduliwa kuwapa watengenezaji wa programu mahali pamoja pa kusimamia programu, nyaraka, na rasilimali zote.\n● ​Matumizi ya AI (MCP Server): Mfumo mpya wa Model Context Protocol (MCP) unaruhusu AI agents kuunganishwa moja kwa moja na Pi platform kusaidia kuunda, kusajili, na kuunganisha programu kwa kasi kubwa kuliko ilivyokuwa awali.\n\n2. Mikataba Mahiri na Mifumo ya Malipo (Subscriptions & X42 Payments)\n● ​Usajili wa Mara kwa Mara (Onchain Subscriptions): Wasanidi programu sasa wanaweza kutumia smart contracts kuweka huduma za malipo ya mwezi au wiki kwa watumiaji (kama vile michezo au huduma za mtandaoni) bila kulazimika kuidhinisha kila malipo mara kwa mara \n● ​X42 Payment Standard: Ushirikiano wa malipo unaoruhusu AI agents, programu, na roboti kulipia huduma moja kwa moja kwa kutumia Test Pi kupitia mtandao huo.\n\n3. Maendeleo ya Michezo na Jukwaa la City Games\n● ​Kulikuwa na mahojiano na Jeremy (Mwanzilishi mwenza wa City Games) ambapo alieleza mafanikio ya jukwaa lao la HTML5 ndani ya Pi Browser.\n● ​Takwimu: City Games ina michezo karibu 70, akaunti zaidi ya 350,000, na wastani wa wachezaji 40,000 kila siku huku wakidhibiti kiwango kizuri cha urudishaji wa wachezaji (retention rate).\n\n​4. Mikakati ya Baadaye na Matangazo Maalum\n● ​Pi Launchpad & DEX: Mpango wa kuleta Launchpad na Automated Market Maker (AMM) kwenye Mainnet ifikapo robo ya kwanza ya mwaka 2027 (Q1 2027) .\n​● Mpango wa Masoko na Tuzo: Pi Foundation ilitangaza bajeti maalum ya masoko kusaidia programu zenye ubora kukuza watumiaji wao, pamoja na kutangaza kuanza kwa mashindano ya Pi Hackathon yenye zawadi zenye thamani ya hadi USDT 200,000 kuanzia tarehe 19 Novemba .\n\n#PiFlix+  #Pi Network Ecosystem",
+      "updatedAt": "2026-11-19T06:39:35.443Z"
+    },
+    {
+      "createdAt": "2026-11-19T09:39:05.940Z",
+      "authorRole": "admin",
+      "updatedAt": "2026-11-19T09:39:05.940Z",
+      "commentsCount": 0,
+      "contentHtml": "<h2><b><u>Pi Ecosystem Summit Siku ya 2: </u></b><b><u>AI, Ushiriki wa Binadamu na Mifumo ya Pi.</u></b></h2><div><b><u>Tarehe 18/11/2026</u></b></div><h3><i><b>Jinsi Pi Network inavyounganisha AI, watumiaji waliothibitishwa (KYC), na watengenezaji wa programu kuelekea uzinduzi wa hackathon yenye zawadi ya hadi 200,000 USDT.<br /></b><b>​Wahusika Waliojadili:</b></i></h3><div><i><b>● Nicolas Kokkalis - Mwanzilishi  wa Pi Network (Host)</b></i></div><div><i><b>​● Kevin – Aliwasilisha onyesho la Pi Data Lab </b></i></div><div><i><b>● ​Mwongoza Kiufundi wa CD Games – Aliwasilisha ujumuishaji wa SDK ya Pi kwenye michezo ya CD Games. </b></i></div><div><i><b>●​ Chengdiao Fan – Mwanzilishi mwenza wa Pi Network (alishiriki mjadala wa watengenezaji) .</b></i></div><div><i><b>● ​Jay – Kutoka mradi wa Resonant (alishiriki mjadala wa watengenezaji) </b></i></div><h3><i><b>​Muhtasari Mkuu wa Kilichojadiliwa</b></i></h3><div><i><b>1. ​Pi Data Lab (Human-in-the-Loop): Jukwaa jipya linalounganisha kampuni na watengenezaji wa AI na watumiaji wa Pi waliothibitishwa (KYC) ili kufanya kazi zinazohitaji uamuzi halisi wa binadamu (kama kuchambua hisia za ujumbe) na kulipwa kwa tokeni/Pi baada ya uthibitisho wa ubora .</b></i></div><div><i><b><br /></b></i></div><div><i><b>2. Solo Host &amp; AI Skill: Zana mpya ya AI inayowasaidia watengenezaji kuandaa faili za usanidi (Docker Compose na config) na kufanyia majaribio programu za Docker ili ziweze kuchapishwa na kutumika moja kwa moja kwenye Pi Desktop.</b></i></div><div><i><b><br /></b></i></div><div><i><b>3. CD Games &amp; Pi SDK: Onyesho la jinsi michezo ya kivinjari inavyotumia Pi Sign-in, Pi Payments (kwa kuongeza salio la CDcoin na kushughulikia malipo yasiyokamilika), Pi Ads yenye uthibitisho wa seva, na local storage kwa mipangilio kama lugha .</b></i></div><div><i><b><br /></b></i></div><div><i><b>​4. Resonant &amp; Thamani ya Data ya AI: Mjadala kuhusu jinsi Resonant inavyokusanya maamuzi ya binadamu kwenye changamoto za kimaadili ili kupima uelekevu wa AI, umuhimu wa tafsiri ya lugha za asili ili kuongeza ushiriki wa watumiaji, na mpito wa Pi kuelekea matumizi halisi (utility) kupitia Pi Browser .</b></i></div><div><i><b>5. Tangazo la Hackathon: Kilele cha mkutano kilitangazwa kufuatia uzinduzi wa Pi Next hackathon yenye dimbwi la zawadi la hadi 200,000 USDT.</b></i></div><div><br /></div><div>#PiFlix+ #PiNetwork Ecosystem </div><h3><b>​</b></h3>",
+      "title": "Pi Ecosystem Summit Day 2",
+      "videos": [],
+      "status": "published",
+      "publishedAt": "2026-11-19T09:39:05.940Z",
+      "likesCount": 1,
+      "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "id": "news_1795081145940_f6n2x",
+      "images": [
+        {
+          "provider": "external_image",
+          "url": "https://i.postimg.cc/W3LMrMBs/Screenshot-20261117-183419.png",
+          "sourceType": "external_url",
+          "mimeType": "image/png",
+          "id": "nimg_url_1795081125190_4sai",
+          "originalName": "Screenshot-20261117-183419.png",
+          "storageType": "external_url",
+          "type": "image"
+        }
+      ],
+      "authorName": "PiFlix+",
+      "plainText": "Pi Ecosystem Summit Siku ya 2: AI, Ushiriki wa Binadamu na Mifumo ya Pi.\nTarehe 18/11/2026\nJinsi Pi Network inavyounganisha AI, watumiaji waliothibitishwa (KYC), na watengenezaji wa programu kuelekea uzinduzi wa hackathon yenye zawadi ya hadi 200,000 USDT.\n​Wahusika Waliojadili:\n● Nicolas Kokkalis - Mwanzilishi  wa Pi Network (Host)\n​● Kevin – Aliwasilisha onyesho la Pi Data Lab \n● ​Mwongoza Kiufundi wa CD Games – Aliwasilisha ujumuishaji wa SDK ya Pi kwenye michezo ya CD Games. \n●​ Chengdiao Fan – Mwanzilishi mwenza wa Pi Network (alishiriki mjadala wa watengenezaji) .\n● ​Jay – Kutoka mradi wa Resonant (alishiriki mjadala wa watengenezaji) \n​Muhtasari Mkuu wa Kilichojadiliwa\n1. ​Pi Data Lab (Human-in-the-Loop): Jukwaa jipya linalounganisha kampuni na watengenezaji wa AI na watumiaji wa Pi waliothibitishwa (KYC) ili kufanya kazi zinazohitaji uamuzi halisi wa binadamu (kama kuchambua hisia za ujumbe) na kulipwa kwa tokeni/Pi baada ya uthibitisho wa ubora .\n\n2. Solo Host & AI Skill: Zana mpya ya AI inayowasaidia watengenezaji kuandaa faili za usanidi (Docker Compose na config) na kufanyia majaribio programu za Docker ili ziweze kuchapishwa na kutumika moja kwa moja kwenye Pi Desktop.\n\n3. CD Games & Pi SDK: Onyesho la jinsi michezo ya kivinjari inavyotumia Pi Sign-in, Pi Payments (kwa kuongeza salio la CDcoin na kushughulikia malipo yasiyokamilika), Pi Ads yenye uthibitisho wa seva, na local storage kwa mipangilio kama lugha .\n\n​4. Resonant & Thamani ya Data ya AI: Mjadala kuhusu jinsi Resonant inavyokusanya maamuzi ya binadamu kwenye changamoto za kimaadili ili kupima uelekevu wa AI, umuhimu wa tafsiri ya lugha za asili ili kuongeza ushiriki wa watumiaji, na mpito wa Pi kuelekea matumizi halisi (utility) kupitia Pi Browser .\n5. Tangazo la Hackathon: Kilele cha mkutano kilitangazwa kufuatia uzinduzi wa Pi Next hackathon yenye dimbwi la zawadi la hadi 200,000 USDT.\n\n#PiFlix+ #PiNetwork Ecosystem \n​"
+    }
+  ],
+  "newsLikes": [
+    {
+      "id": "plike_news_1794959672749_1la1h_1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "targetType": "post",
+      "postId": "news_1794959672749_1la1h",
+      "targetId": "news_1794959672749_1la1h",
+      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "username": "Frank Gwaza",
+      "createdAt": "2026-11-17T23:56:49.705Z"
+    },
+    {
+      "id": "plike_news_1794959672749_1la1h_usr_pi_augastino",
+      "targetType": "post",
+      "postId": "news_1794959672749_1la1h",
+      "targetId": "news_1794959672749_1la1h",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-18T00:40:51.583Z"
+    },
+    {
+      "id": "plike_news_1795013280917_mipqp_usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "targetType": "post",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "news_1795013280917_mipqp",
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "username": "Nexiazy",
+      "createdAt": "2026-11-19T16:13:13.132Z"
+    },
+    {
+      "id": "plike_news_1795013280917_mipqp_usr_pi_augastino",
+      "targetType": "post",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "news_1795013280917_mipqp",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T07:38:24.624Z"
+    },
+    {
+      "id": "plike_news_1795013280917_mipqp_usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "targetType": "post",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "news_1795013280917_mipqp",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "username": "Baldwinkinunda",
+      "createdAt": "2026-11-19T11:03:41.905Z"
+    },
+    {
+      "id": "plike_news_1795081145940_f6n2x_usr_pi_augastino",
+      "targetType": "post",
+      "postId": "news_1795081145940_f6n2x",
+      "targetId": "news_1795081145940_f6n2x",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T10:06:50.854Z"
+    }
+  ],
+  "newsComments": [
+    {
+      "postId": "news_1794957793766_xnml5",
+      "profileEmoji": "🐼",
+      "username": "Odeli11",
+      "userId": "usr_pi_odeli11",
+      "text": "Habari njema sana kwa PiFlix+!",
+      "repliesCount": 1,
+      "createdAt": "2026-11-17T23:23:13.855Z",
+      "likesCount": 0,
+      "id": "ncmt_1794957793855_vzeiv"
+    },
+    {
+      "postId": "news_1795013280917_mipqp",
+      "id": "ncmt_1795069833026_wdz7k",
+      "createdAt": "2026-11-19T06:30:33.026Z",
+      "profileEmoji": "🐼",
+      "userImage": "🐼",
+      "likesCount": 2,
+      "repliesCount": 1,
+      "text": "Maboresho mazuri",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino"
+    },
+    {
+      "repliesCount": 1,
+      "postId": "news_1795013280917_mipqp",
+      "id": "ncmt_1795086229717_yqb25",
+      "text": "Safii",
+      "userImage": "😎",
+      "profileEmoji": "😎",
+      "createdAt": "2026-11-19T11:03:49.717Z",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "likesCount": 2,
+      "username": "Baldwinkinunda"
+    },
+    {
+      "profileEmoji": "🤗",
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "userImage": "🤗",
+      "createdAt": "2026-11-19T16:11:28.644Z",
+      "text": "Hii Imekaa poaa sana",
+      "username": "Nexiazy",
+      "id": "ncmt_1795104688644_xpnie",
+      "repliesCount": 0,
+      "postId": "news_1795013280917_mipqp",
+      "likesCount": 0
+    }
+  ],
+  "newsReplies": [
+    {
+      "postId": "news_1794957793766_xnml5",
+      "userId": "usr_pi_gaini2025",
+      "id": "nrep_1794957793865_jsjnn",
+      "profileEmoji": "🐼",
+      "commentId": "ncmt_1794957793855_vzeiv",
+      "text": "Karibu sana @Odeli11!",
+      "createdAt": "2026-11-17T23:23:13.865Z",
+      "likesCount": 0,
+      "username": "Gaini2025"
+    },
+    {
+      "username": "Augastino",
+      "userId": "usr_pi_augastino",
+      "text": "Pi to the moon",
+      "commentId": "ncmt_1795069833026_wdz7k",
+      "createdAt": "2026-11-19T06:31:04.590Z",
+      "userImage": "🐼",
+      "id": "nrep_1795069864590_whkyd",
+      "profileEmoji": "🐼",
+      "likesCount": 1,
+      "postId": "news_1795013280917_mipqp"
+    },
+    {
+      "id": "nrep_1795086388139_zp8fs",
+      "text": "Karibu sana boss",
+      "likesCount": 0,
+      "userImage": "🐼",
+      "userId": "usr_pi_augastino",
+      "commentId": "ncmt_1795086229717_yqb25",
+      "createdAt": "2026-11-19T11:06:28.139Z",
+      "postId": "news_1795013280917_mipqp",
+      "profileEmoji": "🐼",
+      "username": "Augastino"
+    }
+  ],
+  "newsCommentLikes": [
+    {
+      "id": "clike_ncmt_1794959992986_f3d0s_usr_pi_augastino",
+      "targetType": "comment",
+      "postId": "news_1794959672749_1la1h",
+      "targetId": "ncmt_1794959992986_f3d0s",
+      "commentId": "ncmt_1794959992986_f3d0s",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-18T00:21:39.705Z"
+    },
+    {
+      "id": "clike_ncmt_1795069833026_wdz7k_usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "targetType": "comment",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "ncmt_1795069833026_wdz7k",
+      "commentId": "ncmt_1795069833026_wdz7k",
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "username": "Nexiazy",
+      "createdAt": "2026-11-19T16:13:26.554Z"
+    },
+    {
+      "id": "clike_ncmt_1795069833026_wdz7k_usr_pi_augastino",
+      "targetType": "comment",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "ncmt_1795069833026_wdz7k",
+      "commentId": "ncmt_1795069833026_wdz7k",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T06:30:36.568Z"
+    },
+    {
+      "id": "clike_ncmt_1795086229717_yqb25_usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "targetType": "comment",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "ncmt_1795086229717_yqb25",
+      "commentId": "ncmt_1795086229717_yqb25",
+      "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
+      "username": "Nexiazy",
+      "createdAt": "2026-11-19T16:13:20.632Z"
+    },
+    {
+      "id": "clike_ncmt_1795086229717_yqb25_usr_pi_augastino",
+      "targetType": "comment",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "ncmt_1795086229717_yqb25",
+      "commentId": "ncmt_1795086229717_yqb25",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T11:06:18.159Z"
+    }
+  ],
+  "newsReplyLikes": [
+    {
+      "id": "rlike_nrep_1795069864590_whkyd_usr_pi_augastino",
+      "targetType": "reply",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "nrep_1795069864590_whkyd",
+      "commentId": "ncmt_1795069833026_wdz7k",
+      "replyId": "nrep_1795069864590_whkyd",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T08:32:28.284Z"
+    }
+  ]
+}

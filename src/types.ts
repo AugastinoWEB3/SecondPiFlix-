@@ -425,3 +425,98 @@ export interface PublishedReleaseStatus {
   };
 }
 
+// ============================================================================
+// PiFlix+ News Feed & Pioneer Community Types
+// ============================================================================
+
+export interface NewsMediaItem {
+  id: string;
+  type: 'image' | 'video';
+  url: string;
+  assetUrl?: string;
+  filename?: string;
+  originalName?: string;
+  mimeType?: string;
+  size?: number;
+  durationSeconds?: number;
+  storageType?: 'firebase_storage' | 'firestore_cloud' | 'persistent_storage' | 'external_url';
+  sourceType?: 'device_upload' | 'external_url';
+  provider?: 'device' | 'external_image' | 'youtube' | 'youtube_shorts' | 'vimeo' | 'direct_video';
+  embedUrl?: string;
+  externalId?: string;
+  isShort?: boolean;
+}
+
+export type NewsPostStatus = 'draft' | 'published';
+
+export interface NewsReply {
+  id: string;
+  postId: string;
+  commentId: string;
+  userId: string;
+  username: string;
+  userImage?: string;
+  profileEmoji?: string;
+  text: string;
+  likesCount: number;
+  likedByMe?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface NewsComment {
+  id: string;
+  postId: string;
+  userId: string;
+  username: string;
+  userImage?: string;
+  profileEmoji?: string;
+  text: string;
+  likesCount: number;
+  repliesCount: number;
+  likedByMe?: boolean;
+  createdAt: string;
+  updatedAt?: string;
+  replies?: NewsReply[];
+}
+
+export interface NewsLike {
+  id: string;
+  targetType: 'post' | 'comment' | 'reply';
+  postId: string;
+  targetId: string;
+  commentId?: string;
+  replyId?: string;
+  userId: string;
+  username: string;
+  createdAt: string;
+}
+
+export interface NewsPost {
+  id: string;
+  title: string;
+  contentHtml: string;
+  plainText?: string;
+  images: NewsMediaItem[];
+  videos: NewsMediaItem[];
+  authorId: string;
+  authorName: string;
+  authorRole: 'admin';
+  status: NewsPostStatus;
+  publishedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  likesCount: number;
+  commentsCount: number;
+  likedByMe?: boolean;
+}
+
+export interface NewsPostTranslation {
+  targetLanguageCode: string;
+  targetLanguageName: string;
+  detectedSourceLanguage: string;
+  isSameLanguage: boolean;
+  isRtl: boolean;
+  translatedTitle: string;
+  translatedContentHtml: string;
+}

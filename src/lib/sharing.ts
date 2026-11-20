@@ -126,3 +126,80 @@ export function safeClearContentParams(): void {
   }
 }
 
+export function safeClearNewsParams(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.delete('news');
+    url.searchParams.delete('newsPost');
+    url.searchParams.delete('tab');
+    safeReplaceState(url.pathname + (url.search ? url.search : ''));
+  } catch (err) {
+    console.info('[PiFlix Navigation] Safe clear news params skip:', err);
+  }
+}
+
+export function isPiNetOrPiBrowserShareContext(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    const ua = window.navigator?.userAgent || '';
+    const host = window.location?.hostname || '';
+    if (/PiBrowser/i.test(ua)) return true;
+    if (host.includes('pinet.com') || host.includes('minepi.com')) return true;
+    if (window.location?.search?.includes('pi=1')) return true;
+    if ((window as any).PiBrowser || (window as any).PiNetworkBridge) return true;
+    if (typeof document !== 'undefined' && document.referrer && /minepi\.com|pinet\.com/i.test(document.referrer)) {
+      return true;
+    }
+  } catch {
+    // ignore
+  }
+  return false;
+}
+
+/**
+ * Generates a direct share URL for a specific News post.
+ * Uses the official PiFlix+ PiNet URL when inside Pi Browser / PiNet,
+ * and the active web origin when browsing from the normal web app.
+ */
+export function buildNewsShareUrl(postId: string, forcePiNet?: boolean): string {
+  const usePiNet = forcePiNet !== undefined ? forcePiNet : isPiNetOrPiBrowserShareContext();
+  const baseOrigin = usePiNet
+    ? PIFLIX_PINET_BASE_URL
+    : (typeof window !== 'undefined' && window.location?.origin ? window.location.origin : PIFLIX_PINET_BASE_URL);
+
+  const params = new URLSearchParams();
+  params.set('tab', 'news');
+  params.set('news', postId);
+  return `${baseOrigin.replace(/\/+$/, '')}?${params.toString()}`;
+}
+
+export interface NewsShareOptions {
+  postId: string;
+  title: string;
+  excerpt?: string;
+  forcePiNet?: boolean;
+}
+
+export function buildNewsSocialShareLinks(opts: NewsShareOptions) {
+  const shareUrl = buildNewsShareUrl(opts.postId, opts.forcePiNet);
+  const cleanTitle = (opts.title || 'PiFlix+ News Update').trim();
+  const snippet = (opts.excerpt || '').trim().slice(0, 140);
+  const shareText = snippet
+    ? `${cleanTitle} — ${snippet}... Read on PiFlix+ News`
+    : `${cleanTitle} — Read on PiFlix+ News`;
+
+  const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(`${shareText}: ${shareUrl}`)}`;
+  const telegramUrl = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(shareText)}`;
+  const facebookUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+  const twitterUrl = `https://twitter.com/intent/tweet?text=${encodeURIComponent(`${cleanTitle} — PiFlix+ News #PiNetwork #PiFlix`)}&url=${encodeURIComponent(shareUrl)}`;
+
+  return {
+    shareUrl,
+    shareText,
+    whatsappUrl,
+    telegramUrl,
+    facebookUrl,
+    twitterUrl
+  };
+}

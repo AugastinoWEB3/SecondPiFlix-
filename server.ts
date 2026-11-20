@@ -15,6 +15,7 @@ import { initialSettings, defaultUsers, sampleMovies, sampleSeries, sampleSeason
 import { Movie, TVSeries, Season, Episode, User, WatchHistoryItem, WatchlistItem, LikedItem, ContentRatingReview, ReviewReply, Subscription, PaymentRecord, AppSettings, AppNotification, ContentItem, VisitorRecord, PublishedRelease } from './src/types';
 import { sortReviewsNewestFirst } from './src/lib/reviews';
 import { getEmailStatus, getAllMessages, syncMailbox, sendReply, setMessageReadStatus } from './server/supportEmail';
+import { registerNewsModule } from './server/newsModule';
 import { initializeApp as initFirebaseApp, getApps as getFirebaseApps } from 'firebase/app';
 import {
   getFirestore as getFirebaseFirestore,
@@ -6489,6 +6490,21 @@ app.post('/api/admin/support/mark-read', verifyAdmin, (req: Request, res: Respon
   const { messageId, read } = req.body;
   const success = setMessageReadStatus(messageId, Boolean(read));
   res.json({ success, messageId, read });
+});
+
+// ==========================================================================
+// PiFlix+ NEWS FEED & PIONEER COMMUNITY MODULE
+// ==========================================================================
+registerNewsModule({
+  app,
+  dataDir: DATA_DIR,
+  uploadsDir,
+  verifyAdmin,
+  getFirestoreDb: () => firestoreDb,
+  getUsers: () => users,
+  firebaseConfig,
+  isFakeOrTestIdentity: isFakeOrTestReviewIdentity,
+  getVisiblePiUsername
 });
 
 // Guard all unmatched /api/* requests to return JSON 404 rather than Vite index.html SPA fallback
