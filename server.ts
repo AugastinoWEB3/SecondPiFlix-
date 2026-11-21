@@ -746,9 +746,29 @@ let watchlist: WatchlistItem[] = [
   { id: 'wl-2', userId: 'usr_demo', contentId: 's-nairobi-dynasty', contentType: 'series', addedAt: new Date().toISOString() }
 ];
 
-let likedItems: LikedItem[] = [
-  { id: 'lk-1', userId: 'usr_demo', contentId: 'm-serengeti-whispers', contentType: 'movie', likedAt: new Date().toISOString() }
-];
+let likedItems: LikedItem[] = [];
+
+function deduplicateLikedItems() {
+  const unique = new Map<string, LikedItem>();
+  for (const item of likedItems) {
+    if (!item || !item.userId || !item.contentId) continue;
+    const uid = String(item.userId).trim();
+    const cid = String(item.contentId).trim();
+    if (!uid || !cid) continue;
+    if (uid === 'usr_test' || uid === 'usr_pioneer_tester') continue;
+    const key = `${uid}::${cid}`;
+    if (!unique.has(key)) {
+      unique.set(key, {
+        id: String(item.id || `lk_${uid}_${cid}`).slice(0, 128),
+        userId: uid,
+        contentId: cid,
+        contentType: item.contentType === 'series' || cid.startsWith('s-') ? 'series' : 'movie',
+        likedAt: item.likedAt || new Date().toISOString()
+      });
+    }
+  }
+  likedItems = Array.from(unique.values());
+}
 
 let reviews: ContentRatingReview[] = [];
 
@@ -772,6 +792,7 @@ function loadInteractionsStore() {
       const data = JSON.parse(fs.readFileSync(INTERACTIONS_STORE_FILE, 'utf-8'));
       if (Array.isArray(data.likedItems)) {
         likedItems = data.likedItems;
+        deduplicateLikedItems();
       }
       if (Array.isArray(data.reviews)) {
         // Enforce genuine user reviews only: purge any seed/mock/test reviews
@@ -812,7 +833,37 @@ function saveInteractionsStore() {
   }
 }
 
+function getLikesCountForContent(contentId: string): number {
+  if (!contentId) return 0;
+  const uniqueUsers = new Set<string>();
+  for (const l of likedItems) {
+    if (l.contentId === contentId && l.userId) {
+      uniqueUsers.add(l.userId);
+    }
+  }
+  return uniqueUsers.size;
+}
+
+function getAllLikesCountsMap(): Record<string, number> {
+  const usersPerContent = new Map<string, Set<string>>();
+  for (const l of likedItems) {
+    if (!l.contentId || !l.userId) continue;
+    let set = usersPerContent.get(l.contentId);
+    if (!set) {
+      set = new Set<string>();
+      usersPerContent.set(l.contentId, set);
+    }
+    set.add(l.userId);
+  }
+  const counts: Record<string, number> = {};
+  usersPerContent.forEach((set, cid) => {
+    counts[cid] = set.size;
+  });
+  return counts;
+}
+
 function recalculateAllMetrics() {
+  deduplicateLikedItems();
   let changed = false;
   for (const m of movies) {
     const mRatings = reviews.filter(r => r.contentId === m.id && typeof r.rating === 'number').map(r => r.rating);
@@ -823,7 +874,7 @@ function recalculateAllMetrics() {
         changed = true;
       }
     }
-    const newLikes = likedItems.filter(l => l.contentId === m.id).length;
+    const newLikes = getLikesCountForContent(m.id);
     if (m.likesCount !== newLikes) {
       m.likesCount = newLikes;
       changed = true;
@@ -839,11 +890,16 @@ function recalculateAllMetrics() {
         changed = true;
       }
     }
-    const newLikes = likedItems.filter(l => l.contentId === s.id).length;
+    const newLikes = getLikesCountForContent(s.id);
     if (s.likesCount !== newLikes) {
       s.likesCount = newLikes;
       changed = true;
     }
+  }
+
+  if (activeRelease) {
+    activeRelease.movies = activeRelease.movies.map(m => ({ ...m, likesCount: getLikesCountForContent(m.id) }));
+    activeRelease.series = activeRelease.series.map(s => ({ ...s, likesCount: getLikesCountForContent(s.id) }));
   }
 
   if (changed) {
@@ -1654,15 +1710,28 @@ async function syncVisitorToFirestore(record: VisitorRecord) {
   }
 }
 
+const recentLocalLikeMutationAt = new Map<string, number>();
+
+function getLikeFirestoreDocKey(userId: string, contentId: string): string {
+  return `${userId}_${contentId}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 200);
+}
+
 async function syncLikeToFirestore(like: LikedItem, deleted = false) {
   if (!firestoreDb) return;
   try {
-    const docKey = `${like.userId}_${like.contentId}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const docKey = getLikeFirestoreDocKey(like.userId, like.contentId);
+    recentLocalLikeMutationAt.set(docKey, Date.now());
     const docRef = firestoreDoc(firestoreDb, 'likes', docKey);
     if (deleted) {
       await firestoreDeleteDoc(docRef);
     } else {
-      const cleanLike = JSON.parse(JSON.stringify(like));
+      const cleanLike: LikedItem = {
+        id: String(like.id || `lk_${docKey}`).slice(0, 128),
+        userId: String(like.userId).trim().slice(0, 128),
+        contentId: String(like.contentId).trim().slice(0, 128),
+        contentType: like.contentType === 'series' ? 'series' : 'movie',
+        likedAt: String(like.likedAt || new Date().toISOString()).slice(0, 100)
+      };
       await firestoreSetDoc(docRef, cleanLike, { merge: true });
     }
   } catch (err) {
@@ -2083,26 +2152,89 @@ async function syncFromProductionFirestore() {
       }
     }
 
-    // 6. Fetch Likes from Firestore
+    // 6. Fetch Likes from Firestore & mirror existing local genuine likes + real-time listener
     try {
       const likesSnap = await firestoreGetDocs(firestoreCollection(firestoreDb, 'likes'));
+      const existingRemoteKeys = new Set<string>();
+      let importedLikes = 0;
+
       if (!likesSnap.empty) {
-        let importedLikes = 0;
         likesSnap.forEach(docSnap => {
+          existingRemoteKeys.add(docSnap.id);
           const l = docSnap.data() as LikedItem;
-          if (l && l.userId && l.contentId) {
+          if (l && l.userId && l.contentId && l.userId !== 'usr_test' && l.userId !== 'usr_pioneer_tester') {
             const exists = likedItems.some(item => item.userId === l.userId && item.contentId === l.contentId);
             if (!exists) {
-              likedItems.push(l);
+              likedItems.push({
+                id: String(l.id || docSnap.id).slice(0, 128),
+                userId: String(l.userId).trim(),
+                contentId: String(l.contentId).trim(),
+                contentType: l.contentType === 'series' || String(l.contentId).startsWith('s-') ? 'series' : 'movie',
+                likedAt: l.likedAt || new Date().toISOString()
+              });
               importedLikes++;
             }
           }
         });
-        if (importedLikes > 0) {
-          saveInteractionsStore();
-          console.info(`[Firestore Sync] Synchronized ${importedLikes} likes from production Firestore.`);
+      }
+
+      deduplicateLikedItems();
+      if (importedLikes > 0) {
+        saveInteractionsStore();
+        console.info(`[Firestore Sync] Synchronized ${importedLikes} likes from production Firestore.`);
+      }
+
+      // Mirror any existing genuine local likes to Firestore so real-time client listeners see complete counts
+      for (const localLike of likedItems) {
+        const docKey = getLikeFirestoreDocKey(localLike.userId, localLike.contentId);
+        if (!existingRemoteKeys.has(docKey)) {
+          syncLikeToFirestore(localLike, false).catch(() => {});
         }
       }
+
+      // Real-time listener on Firestore likes collection so multi-user / multi-instance counts stay live
+      let initialLikesSnapshotHandled = false;
+      firestoreOnSnapshot(firestoreCollection(firestoreDb, 'likes'), (snapshot) => {
+        if (!initialLikesSnapshotHandled) {
+          initialLikesSnapshotHandled = true;
+          return;
+        }
+        let changed = false;
+        snapshot.docChanges().forEach((change) => {
+          const docKey = change.doc.id;
+          const lastLocalAt = recentLocalLikeMutationAt.get(docKey) || 0;
+          if (Date.now() - lastLocalAt < 3000) {
+            return;
+          }
+          const d = change.doc.data() as LikedItem;
+          if (change.type === 'removed') {
+            if (d?.userId && d?.contentId) {
+              const beforeLen = likedItems.length;
+              likedItems = likedItems.filter(item => !(item.userId === d.userId && item.contentId === d.contentId));
+              if (likedItems.length !== beforeLen) changed = true;
+            }
+          } else if (d && d.userId && d.contentId && d.userId !== 'usr_test' && d.userId !== 'usr_pioneer_tester') {
+            const exists = likedItems.some(item => item.userId === d.userId && item.contentId === d.contentId);
+            if (!exists) {
+              likedItems.push({
+                id: String(d.id || docKey).slice(0, 128),
+                userId: String(d.userId).trim(),
+                contentId: String(d.contentId).trim(),
+                contentType: d.contentType === 'series' || String(d.contentId).startsWith('s-') ? 'series' : 'movie',
+                likedAt: d.likedAt || new Date().toISOString()
+              });
+              changed = true;
+            }
+          }
+        });
+        if (changed) {
+          deduplicateLikedItems();
+          recalculateAllMetrics();
+          saveInteractionsStore();
+        }
+      }, (lkSnapErr) => {
+        console.warn('[Firestore onSnapshot Likes Notice]:', lkSnapErr);
+      });
     } catch (lkErr) {
       console.warn('[Firestore Likes Sync Notice]:', lkErr);
     }
@@ -2347,9 +2479,13 @@ app.get(['/api/release/current', '/api/release/active'], (_req: Request, res: Re
     activeRelease = publishAuthoritativeRelease('System Initialization');
   }
 
-  // Filter out any newly recorded deletedContentIds
-  const safeMovies = activeRelease.movies.filter(m => !deletedContentIds.has(m.id));
-  const safeSeries = activeRelease.series.filter(s => !deletedContentIds.has(s.id));
+  // Filter out any newly recorded deletedContentIds & enrich with real-time live likesCount
+  const safeMovies = activeRelease.movies
+    .filter(m => !deletedContentIds.has(m.id))
+    .map(m => ({ ...m, likesCount: getLikesCountForContent(m.id) }));
+  const safeSeries = activeRelease.series
+    .filter(s => !deletedContentIds.has(s.id))
+    .map(s => ({ ...s, likesCount: getLikesCountForContent(s.id) }));
   const safeRelease: PublishedRelease = {
     ...activeRelease,
     movies: safeMovies,
@@ -4620,14 +4756,14 @@ app.get('/api/movies', (req: Request, res: Response) => {
     result = result.filter(m => m.isTrending);
   }
 
-  // Prioritize newest and recently modified movies first
+  // Prioritize newest and recently modified movies first & attach real-time likesCount
   result.sort((a, b) => {
     const timeA = new Date((a as any).updatedAt || (a as any).modifiedAt || a.createdAt || (a as any).publishedAt || 0).getTime();
     const timeB = new Date((b as any).updatedAt || (b as any).modifiedAt || b.createdAt || (b as any).publishedAt || 0).getTime();
     return timeB - timeA;
   });
 
-  res.json(result);
+  res.json(result.map(m => ({ ...m, likesCount: getLikesCountForContent(m.id) })));
 });
 
 app.get('/api/movies/:id', (req: Request, res: Response) => {
@@ -4637,7 +4773,7 @@ app.get('/api/movies/:id', (req: Request, res: Response) => {
   }
   // increment views
   movie.viewsCount += 1;
-  res.json(movie);
+  res.json({ ...movie, likesCount: getLikesCountForContent(movie.id) });
 });
 
 app.post('/api/movies', verifyAdmin, (req: Request, res: Response) => {
@@ -4723,58 +4859,102 @@ app.delete('/api/movies/:id', verifyAdmin, (req: Request, res: Response) => {
   res.json({ success: true, movie: deleted[0] });
 });
 
+// In-flight guard per (userId, contentId) so simultaneous double-taps cannot create duplicates or race
+const inFlightLikeToggleOps = new Map<string, Promise<{
+  success: boolean;
+  liked: boolean;
+  likesCount: number;
+  contentId: string;
+  contentType: 'movie' | 'series';
+}>>();
+
 // Toggle Like (Persistent for Movies and TV Series with Firestore & disk backup)
 async function handleToggleLike(req: Request, res: Response) {
   try {
-    const userId = String(req.body.userId || 'usr_demo').trim();
+    const rawUserId = String(req.body?.userId || '').trim();
+    const userId = rawUserId || 'usr_demo';
     const contentId = String(req.params.id || '').trim();
 
     if (!contentId) {
       return res.status(400).json({ error: 'contentId is required' });
     }
+    const uidLower = userId.toLowerCase();
+    if (uidLower === 'usr_test' || uidLower === 'usr_pioneer_tester' || uidLower === 'guest' || uidLower === 'anonymous') {
+      return res.status(403).json({ error: 'Authenticated Pioneer identity required to like content' });
+    }
 
     const movie = movies.find(m => m.id === contentId);
     const series = seriesList.find(s => s.id === contentId);
-    const targetItem = movie || series;
+    const releaseMovie = !movie ? activeRelease?.movies.find(m => m.id === contentId) : undefined;
+    const releaseSeries = !series ? activeRelease?.series.find(s => s.id === contentId) : undefined;
+    const targetItem = movie || series || releaseMovie || releaseSeries;
     if (!targetItem) {
       return res.status(404).json({ error: 'Content item not found' });
     }
-    const contentType = movie ? 'movie' : 'series';
+    const contentType: 'movie' | 'series' = (movie || releaseMovie) ? 'movie' : 'series';
 
-    const existingIndex = likedItems.findIndex(l => l.userId === userId && l.contentId === contentId);
-    let liked = false;
-
-    if (existingIndex > -1) {
-      const removedLike = likedItems.splice(existingIndex, 1)[0];
-      liked = false;
-      syncLikeToFirestore(removedLike, true).catch(() => {});
-    } else {
-      const newLike: LikedItem = {
-        id: `lk-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
-        userId,
-        contentId,
-        contentType: contentType as any,
-        likedAt: new Date().toISOString()
-      };
-      likedItems.push(newLike);
-      liked = true;
-      syncLikeToFirestore(newLike, false).catch(() => {});
+    const pairKey = `${userId}::${contentId}`;
+    const existingOp = inFlightLikeToggleOps.get(pairKey);
+    if (existingOp) {
+      const settled = await existingOp;
+      return res.json(settled);
     }
 
-    // Recompute exact count from persistent list
-    const actualLikesCount = likedItems.filter(l => l.contentId === contentId).length;
-    targetItem.likesCount = actualLikesCount;
+    const opPromise = (async () => {
+      deduplicateLikedItems();
+      const existingIndex = likedItems.findIndex(l => l.userId === userId && l.contentId === contentId);
+      let liked = false;
 
-    saveInteractionsStore();
-    saveContentStore();
+      if (existingIndex > -1) {
+        const removedLike = likedItems[existingIndex];
+        likedItems = likedItems.filter(l => !(l.userId === userId && l.contentId === contentId));
+        liked = false;
+        await syncLikeToFirestore(removedLike, true);
+      } else {
+        const newLike: LikedItem = {
+          id: `lk-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+          userId,
+          contentId,
+          contentType,
+          likedAt: new Date().toISOString()
+        };
+        likedItems.push(newLike);
+        liked = true;
+        await syncLikeToFirestore(newLike, false);
+      }
 
-    return res.json({
-      success: true,
-      liked,
-      likesCount: actualLikesCount,
-      contentId,
-      contentType
-    });
+      // Recompute exact count from persistent deduplicated list
+      const actualLikesCount = getLikesCountForContent(contentId);
+      if (movie) movie.likesCount = actualLikesCount;
+      if (series) series.likesCount = actualLikesCount;
+      if (activeRelease) {
+        const rm = activeRelease.movies.find(m => m.id === contentId);
+        if (rm) rm.likesCount = actualLikesCount;
+        const rs = activeRelease.series.find(s => s.id === contentId);
+        if (rs) rs.likesCount = actualLikesCount;
+      }
+
+      saveInteractionsStore();
+      saveContentStore();
+
+      return {
+        success: true,
+        liked,
+        likesCount: actualLikesCount,
+        contentId,
+        contentType
+      };
+    })();
+
+    inFlightLikeToggleOps.set(pairKey, opPromise);
+    try {
+      const result = await opPromise;
+      return res.json(result);
+    } finally {
+      if (inFlightLikeToggleOps.get(pairKey) === opPromise) {
+        inFlightLikeToggleOps.delete(pairKey);
+      }
+    }
   } catch (err: any) {
     console.error('Error toggling like:', err);
     return res.status(500).json({ error: 'Failed to toggle like' });
@@ -4786,12 +4966,37 @@ app.post('/api/series/:id/like', handleToggleLike);
 app.post('/api/content/:id/like', handleToggleLike);
 
 app.get('/api/likes', (req: Request, res: Response) => {
-  const userId = req.query.userId as string;
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  const userId = String(req.query.userId || '').trim();
   if (!userId) {
     return res.json([]);
   }
-  const userLikes = likedItems.filter(l => l.userId === userId).map(l => l.contentId);
+  const userLikes = Array.from(new Set(likedItems.filter(l => l.userId === userId).map(l => l.contentId)));
   res.json(userLikes);
+});
+
+app.get('/api/likes/counts', (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  deduplicateLikedItems();
+  res.json({
+    success: true,
+    counts: getAllLikesCountsMap()
+  });
+});
+
+app.get('/api/content/:id/likes', (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  const contentId = String(req.params.id || '').trim();
+  const userId = String(req.query.userId || '').trim();
+  deduplicateLikedItems();
+  const likesCount = getLikesCountForContent(contentId);
+  const liked = userId ? likedItems.some(l => l.contentId === contentId && l.userId === userId) : false;
+  res.json({
+    success: true,
+    contentId,
+    likesCount,
+    liked
+  });
 });
 
 // Series
@@ -4826,14 +5031,14 @@ app.get('/api/series', (req: Request, res: Response) => {
     result = result.filter(s => s.genre.includes(String(genre)));
   }
 
-  // Prioritize newest and recently modified series first
+  // Prioritize newest and recently modified series first & attach real-time likesCount
   result.sort((a, b) => {
     const timeA = new Date((a as any).updatedAt || (a as any).modifiedAt || a.createdAt || (a as any).publishedAt || 0).getTime();
     const timeB = new Date((b as any).updatedAt || (b as any).modifiedAt || b.createdAt || (b as any).publishedAt || 0).getTime();
     return timeB - timeA;
   });
 
-  res.json(result);
+  res.json(result.map(s => ({ ...s, likesCount: getLikesCountForContent(s.id) })));
 });
 
 app.get('/api/series/:id', (req: Request, res: Response) => {
@@ -4847,7 +5052,7 @@ app.get('/api/series/:id', (req: Request, res: Response) => {
   const episodes = episodesList.filter(ep => ep.seriesId === series.id).sort((a, b) => a.episodeNumber - b.episodeNumber);
 
   res.json({
-    series,
+    series: { ...series, likesCount: getLikesCountForContent(series.id) },
     seasons,
     episodes
   });

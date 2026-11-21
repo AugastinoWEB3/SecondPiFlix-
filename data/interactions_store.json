@@ -15,165 +15,165 @@
       "likedAt": "2026-09-19T19:32:05.510Z"
     },
     {
-      "contentId": "m-1790704718492",
       "id": "lk-1790828300759-6i0sx",
+      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "contentId": "m-1790704718492",
       "contentType": "movie",
-      "likedAt": "2026-10-01T04:18:20.759Z",
-      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1"
+      "likedAt": "2026-10-01T04:18:20.759Z"
     },
     {
+      "id": "lk-1790088479307-z1n8y",
       "userId": "usr_demo",
       "contentId": "m-big-buck-bunny",
-      "id": "lk-1790088479307-z1n8y",
       "contentType": "movie",
       "likedAt": "2026-09-22T14:47:59.307Z"
     },
     {
       "id": "lk-1789846474456-b0e2o",
-      "contentId": "m-tears-of-steel",
       "userId": "usr_demo",
-      "likedAt": "2026-09-19T19:34:34.456Z",
-      "contentType": "movie"
+      "contentId": "m-tears-of-steel",
+      "contentType": "movie",
+      "likedAt": "2026-09-19T19:34:34.456Z"
     },
     {
-      "contentId": "s-1789324622815",
       "id": "lk-1791471201129-xwn6d",
-      "likedAt": "2026-10-08T14:53:21.129Z",
       "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
-      "contentType": "series"
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-10-08T14:53:21.129Z"
     },
     {
-      "likedAt": "2026-10-12T20:42:29.564Z",
       "id": "lk-1791837749564-uu8u9",
-      "contentId": "s-1789324622815",
       "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
-      "contentType": "series"
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-10-12T20:42:29.564Z"
     },
     {
       "id": "lk-1792472610165-6x12o",
-      "likedAt": "2026-10-20T05:03:30.165Z",
-      "contentType": "movie",
+      "userId": "usr_demo",
       "contentId": "m-1791922114251",
-      "userId": "usr_demo"
+      "contentType": "movie",
+      "likedAt": "2026-10-20T05:03:30.165Z"
     },
     {
-      "contentType": "movie",
+      "id": "lk-1792420411292-v4gkd",
+      "userId": "usr_demo",
       "contentId": "m-1792163649135",
-      "userId": "usr_demo",
-      "likedAt": "2026-10-19T14:33:31.292Z",
-      "id": "lk-1792420411292-v4gkd"
+      "contentType": "movie",
+      "likedAt": "2026-10-19T14:33:31.292Z"
     },
     {
-      "likedAt": "2026-10-25T04:13:54.828Z",
-      "userId": "usr_demo",
-      "contentType": "movie",
       "id": "lk-1792901634828-gbuax",
-      "contentId": "m-1792601584535"
+      "userId": "usr_demo",
+      "contentId": "m-1792601584535",
+      "contentType": "movie",
+      "likedAt": "2026-10-25T04:13:54.828Z"
     },
     {
       "id": "lk-1793368849050-tud3h",
+      "userId": "usr_demo",
       "contentId": "m-1792945835288",
-      "likedAt": "2026-10-30T14:00:49.050Z",
       "contentType": "movie",
-      "userId": "usr_demo"
+      "likedAt": "2026-10-30T14:00:49.050Z"
     },
     {
-      "userId": "usr_demo",
-      "likedAt": "2026-11-02T04:10:57.978Z",
       "id": "lk-1793592657978-ultp6",
+      "userId": "usr_demo",
+      "contentId": "m-1792948817354",
       "contentType": "movie",
-      "contentId": "m-1792948817354"
+      "likedAt": "2026-11-02T04:10:57.978Z"
     },
     {
-      "userId": "usr_demo",
-      "likedAt": "2026-11-04T18:49:27.069Z",
-      "contentType": "movie",
       "id": "lk-1793818167069-f6ase",
-      "contentId": "m-1793456731751"
+      "userId": "usr_demo",
+      "contentId": "m-1793456731751",
+      "contentType": "movie",
+      "likedAt": "2026-11-04T18:49:27.069Z"
     },
     {
-      "userId": "usr_demo",
-      "likedAt": "2026-11-06T04:02:35.628Z",
       "id": "lk-1793937755628-9gupz",
+      "userId": "usr_demo",
+      "contentId": "m-1793901124112",
       "contentType": "movie",
-      "contentId": "m-1793901124112"
+      "likedAt": "2026-11-06T04:02:35.628Z"
     },
     {
       "id": "lk-1793508396121-cd2js",
+      "userId": "usr_demo",
       "contentId": "s-1789324622815",
       "contentType": "series",
-      "likedAt": "2026-11-01T04:46:36.121Z",
-      "userId": "usr_demo"
+      "likedAt": "2026-11-01T04:46:36.121Z"
     },
     {
-      "contentType": "movie",
+      "id": "lk-1793390334167-jc7s7",
       "userId": "usr_pi_0408d57d-076f-4839-80d4-cd5152efd71a",
-      "likedAt": "2026-10-30T19:58:54.167Z",
       "contentId": "m-1792478180805",
-      "id": "lk-1793390334167-jc7s7"
+      "contentType": "movie",
+      "likedAt": "2026-10-30T19:58:54.167Z"
     },
     {
+      "id": "lk-1793390351344-ulszp",
       "userId": "usr_pi_0408d57d-076f-4839-80d4-cd5152efd71a",
       "contentId": "m-1792945835288",
-      "id": "lk-1793390351344-ulszp",
       "contentType": "movie",
       "likedAt": "2026-10-30T19:59:11.344Z"
     },
     {
+      "id": "lk-1792855818794-2nzd9",
+      "userId": "usr_pi_162e4740-cadd-4255-8b36-e22835b69b72",
       "contentId": "s-1789324622815",
       "contentType": "series",
-      "id": "lk-1792855818794-2nzd9",
-      "likedAt": "2026-10-24T15:30:18.794Z",
-      "userId": "usr_pi_162e4740-cadd-4255-8b36-e22835b69b72"
+      "likedAt": "2026-10-24T15:30:18.794Z"
     },
     {
-      "likedAt": "2026-10-17T14:15:47.371Z",
-      "contentType": "series",
       "id": "lk-1792246547371-dja79",
       "userId": "usr_pi_3361277a-b7da-4d6a-888d-9a5607211a9f",
-      "contentId": "s-1791613643033"
+      "contentId": "s-1791613643033",
+      "contentType": "series",
+      "likedAt": "2026-10-17T14:15:47.371Z"
     },
     {
       "id": "lk-1792164957415-n4hwo",
+      "userId": "usr_pi_6b7d6327-fefb-4624-8aae-7a42cc86fa61",
       "contentId": "m-1791598582763",
       "contentType": "movie",
-      "likedAt": "2026-10-16T15:35:57.415Z",
-      "userId": "usr_pi_6b7d6327-fefb-4624-8aae-7a42cc86fa61"
+      "likedAt": "2026-10-16T15:35:57.415Z"
     },
     {
       "id": "lk-1792265346105-liti8",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
       "contentId": "m-1791598582763",
-      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
-      "likedAt": "2026-10-17T19:29:06.105Z",
-      "contentType": "movie"
-    },
-    {
-      "contentId": "m-1792002620059",
-      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
-      "likedAt": "2026-10-18T11:23:36.192Z",
       "contentType": "movie",
-      "id": "lk-1792322616192-gt5zp"
+      "likedAt": "2026-10-17T19:29:06.105Z"
     },
     {
-      "userId": "usr_pi_bb9fbef8-b8a9-4fbb-8d2e-108a61936813",
+      "id": "lk-1792322616192-gt5zp",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "contentId": "m-1792002620059",
+      "contentType": "movie",
+      "likedAt": "2026-10-18T11:23:36.192Z"
+    },
+    {
       "id": "lk-1793572192039-rm4j2",
+      "userId": "usr_pi_bb9fbef8-b8a9-4fbb-8d2e-108a61936813",
       "contentId": "m-1793456731751",
       "contentType": "movie",
       "likedAt": "2026-11-01T22:29:52.039Z"
     },
     {
+      "id": "lk-1793572969191-86uu2",
       "userId": "usr_pi_bb9fbef8-b8a9-4fbb-8d2e-108a61936813",
       "contentId": "s-1789324622815",
       "contentType": "series",
-      "likedAt": "2026-11-01T22:42:49.191Z",
-      "id": "lk-1793572969191-86uu2"
+      "likedAt": "2026-11-01T22:42:49.191Z"
     },
     {
-      "likedAt": "2026-10-14T14:14:59.612Z",
-      "contentId": "s-1789324622815",
+      "id": "lk-1791987299612-yvgjt",
       "userId": "usr_pi_ea8b9fe2-0266-4c86-8b50-0d309ca02cac",
+      "contentId": "s-1789324622815",
       "contentType": "series",
-      "id": "lk-1791987299612-yvgjt"
+      "likedAt": "2026-10-14T14:14:59.612Z"
     },
     {
       "id": "lk-1792858838201-aozru",
@@ -181,9 +181,210 @@
       "contentId": "m-1791922114251",
       "contentType": "movie",
       "likedAt": "2026-10-24T16:20:38.201Z"
+    },
+    {
+      "id": "lk-1794112205661-8k5qu",
+      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "contentId": "m-1793437146592",
+      "contentType": "movie",
+      "likedAt": "2026-11-08T04:30:05.661Z"
+    },
+    {
+      "id": "lk-1795024010301-03ni0",
+      "userId": "usr_demo",
+      "contentId": "m-1792678084569",
+      "contentType": "movie",
+      "likedAt": "2026-11-18T17:46:50.301Z"
+    },
+    {
+      "id": "lk-1795023721439-wdvq9",
+      "userId": "usr_demo",
+      "contentId": "m-1793437146592",
+      "contentType": "movie",
+      "likedAt": "2026-11-18T17:42:01.439Z"
+    },
+    {
+      "id": "lk-1795017968230-yhyyg",
+      "userId": "usr_demo",
+      "contentId": "m-1795017387083",
+      "contentType": "movie",
+      "likedAt": "2026-11-18T16:06:08.231Z"
+    },
+    {
+      "id": "lk-1794752286787-97hgr",
+      "userId": "usr_pi_0508103d-9205-4eae-b921-3cb29cbfc714",
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-11-15T14:18:06.787Z"
+    },
+    {
+      "id": "lk-1794937626533-wtott",
+      "userId": "usr_pi_3f858713-96c7-4b0a-9291-0dc333bcc669",
+      "contentId": "m-1794930388423",
+      "contentType": "movie",
+      "likedAt": "2026-11-17T17:47:06.533Z"
+    },
+    {
+      "id": "lk-1794459534500-0d1n6",
+      "userId": "usr_pi_47ece06e-fef3-4b3d-82be-a99275f5c4ab",
+      "contentId": "m-1793458636921",
+      "contentType": "movie",
+      "likedAt": "2026-11-12T04:58:54.500Z"
+    },
+    {
+      "id": "lk-1794459548366-ltxyu",
+      "userId": "usr_pi_47ece06e-fef3-4b3d-82be-a99275f5c4ab",
+      "contentId": "m-1793901124112",
+      "contentType": "movie",
+      "likedAt": "2026-11-12T04:59:08.366Z"
+    },
+    {
+      "id": "lk-1794664645132-zwvlo",
+      "userId": "usr_pi_903e5638-d34b-4efa-96f0-96100faa2385",
+      "contentId": "m-1793456731751",
+      "contentType": "movie",
+      "likedAt": "2026-11-14T13:57:25.132Z"
+    },
+    {
+      "id": "lk-1795076547067-9h70c",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "contentId": "m-1793901124112",
+      "contentType": "movie",
+      "likedAt": "2026-11-19T08:22:27.067Z"
+    },
+    {
+      "id": "lk-1795018654104-89j6n",
+      "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+      "contentId": "m-1795017387083",
+      "contentType": "movie",
+      "likedAt": "2026-11-18T16:17:34.104Z"
+    },
+    {
+      "id": "lk-1794980440896-77blh",
+      "userId": "usr_pi_c6969bee-b9e1-4e7d-b1ed-8f88ef6c6245",
+      "contentId": "m-1791598582763",
+      "contentType": "movie",
+      "likedAt": "2026-11-18T05:40:40.896Z"
+    },
+    {
+      "id": "lk-1795171200870-ojctm",
+      "userId": "usr_pi_e8e884a2-675c-454e-809a-e7db2cafbbd7",
+      "contentId": "m-1791598582763",
+      "contentType": "movie",
+      "likedAt": "2026-11-20T10:40:00.870Z"
+    },
+    {
+      "id": "lk-1795130710277-htem3",
+      "userId": "usr_pi_e8e884a2-675c-454e-809a-e7db2cafbbd7",
+      "contentId": "s-1791613643033",
+      "contentType": "series",
+      "likedAt": "2026-11-19T23:25:10.277Z"
+    },
+    {
+      "id": "lk-1794954290952-lkvyn",
+      "userId": "usr_pi_fc271f20-72ab-43db-b3da-0ebef21a2ffc",
+      "contentId": "m-1791922114251",
+      "contentType": "movie",
+      "likedAt": "2026-11-17T22:24:50.952Z"
     }
   ],
   "reviews": [
+    {
+      "createdAt": "2026-11-18T05:40:59.142Z",
+      "id": "rev-1794980459142-ajyug",
+      "contentId": "m-1791598582763",
+      "userImage": "🐼",
+      "review": "Wow🤝",
+      "approved": true,
+      "profileEmoji": "🐼",
+      "username": "ELIFURAHA26",
+      "rating": 9,
+      "userId": "usr_pi_c6969bee-b9e1-4e7d-b1ed-8f88ef6c6245",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1794980460,
+        "nanoseconds": 540000000
+      },
+      "replies": []
+    },
+    {
+      "username": "Augastino",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1794777370,
+        "nanoseconds": 31000000
+      },
+      "id": "rev-1794489414352-e32gg",
+      "rating": 9,
+      "contentId": "m-1794478567207",
+      "replies": [],
+      "review": "Good",
+      "createdAt": "2026-11-12T13:16:54.352Z",
+      "approved": true,
+      "serverUpdatedAt": {
+        "seconds": 1794489420,
+        "nanoseconds": 768000000,
+        "type": "firestore/timestamp/1.0"
+      },
+      "updatedAt": "2026-11-15T21:16:08.346Z",
+      "userId": "usr_pi_augastino",
+      "profileEmoji": "🐼",
+      "userImage": "🐼"
+    },
+    {
+      "username": "Augastino",
+      "replies": [
+        {
+          "profileEmoji": "😎",
+          "text": "Good",
+          "reviewId": "rev-1793956064678-okzxf",
+          "username": "Baldwinkinunda",
+          "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+          "createdAt": "2026-11-19T08:22:18.799Z",
+          "id": "rep-1795076538799-ps2yb",
+          "contentId": "m-1793901124112",
+          "userImage": "😎"
+        }
+      ],
+      "createdAt": "2026-11-06T09:07:44.678Z",
+      "userId": "usr_pi_augastino",
+      "serverUpdatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1795076539,
+        "nanoseconds": 312000000
+      },
+      "id": "rev-1793956064678-okzxf",
+      "updatedAt": "2026-11-19T08:22:18.800Z",
+      "userImage": "🐼",
+      "rating": 9,
+      "approved": true,
+      "profileEmoji": "🐼",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1793956064,
+        "nanoseconds": 994000000
+      },
+      "review": "Good",
+      "contentId": "m-1793901124112"
+    },
+    {
+      "id": "rev-1793951288488-wd5u0",
+      "profileEmoji": "🐼",
+      "approved": true,
+      "username": "Augastino",
+      "userImage": "🐼",
+      "contentId": "s-1789324622815",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1793951288,
+        "nanoseconds": 807000000
+      },
+      "review": "Goood",
+      "createdAt": "2026-11-06T07:48:08.488Z",
+      "rating": 10,
+      "userId": "usr_pi_augastino",
+      "replies": []
+    },
     {
       "userId": "usr_pi_094519a3-ad4d-4a31-8634-a3d6b49c5e8b",
       "id": "rev-1793530002113-jgd6a",
@@ -200,7 +401,36 @@
       },
       "username": "Gaini2025",
       "profileEmoji": "🐼",
-      "replies": []
+      "replies": [
+        {
+          "createdAt": "2026-11-06T07:47:20.427Z",
+          "reviewId": "rev-1793530002113-jgd6a",
+          "username": "Augastino",
+          "userId": "usr_pi_augastino",
+          "contentId": "s-1789324622815",
+          "id": "rep-1793951240427-glqjb",
+          "text": "Season 1 imemaliza na chapter X Soon ikitoka season 2 tutaweka  mapema sana 🔥",
+          "userImage": "🐼",
+          "profileEmoji": "🐼"
+        },
+        {
+          "createdAt": "2026-11-06T07:47:49.516Z",
+          "userId": "usr_pi_augastino",
+          "id": "rep-1793951269516-ttwfk",
+          "text": "Karibu sana",
+          "contentId": "s-1789324622815",
+          "userImage": "🐼",
+          "profileEmoji": "🐼",
+          "reviewId": "rev-1793530002113-jgd6a",
+          "username": "Augastino"
+        }
+      ],
+      "updatedAt": "2026-11-06T07:47:49.516Z",
+      "serverUpdatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1793951269,
+        "nanoseconds": 874000000
+      }
     },
     {
       "approved": true,
@@ -320,7 +550,25 @@
       "rating": 9,
       "username": "Nexiazy",
       "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
-      "replies": []
+      "replies": [
+        {
+          "userId": "usr_pi_augastino",
+          "createdAt": "2026-11-06T07:46:22.983Z",
+          "profileEmoji": "🐼",
+          "userImage": "🐼",
+          "reviewId": "rev-1791471387286-ah2yt",
+          "id": "rep-1793951182983-peogo",
+          "contentId": "s-1789324622815",
+          "text": "Pamoja sana kaka",
+          "username": "Augastino"
+        }
+      ],
+      "updatedAt": "2026-11-06T07:46:22.984Z",
+      "serverUpdatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1793951184,
+        "nanoseconds": 486000000
+      }
     },
     {
       "createdAt": "2026-09-25T15:06:49.809Z",

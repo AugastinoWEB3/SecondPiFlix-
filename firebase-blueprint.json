@@ -187,6 +187,19 @@
       },
       "required": ["reviewId", "contentId", "userId", "username", "text", "createdAt"]
     },
+    "likes": {
+      "title": "LikedItem",
+      "description": "Single-per-user persistent like record for a movie or TV series",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "contentId": { "type": "string", "maxLength": 128 },
+        "contentType": { "type": "string", "enum": ["movie", "series"] },
+        "likedAt": { "type": "string", "maxLength": 100 }
+      },
+      "required": ["id", "userId", "contentId", "contentType", "likedAt"]
+    },
     "news_posts": {
       "title": "NewsPost",
       "description": "Administrator-published PiFlix+ news articles with rich HTML, images, and short videos",
@@ -351,6 +364,10 @@
     "/news_reply_likes/{likeId}": {
       "schema": "news_reply_likes",
       "description": "Unique per-Pioneer likes on news comment replies"
+    },
+    "/likes/{likeId}": {
+      "schema": "likes",
+      "description": "Unique per-user likes on movies and TV series"
     }
   }
 }

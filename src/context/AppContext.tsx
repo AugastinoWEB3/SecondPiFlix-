@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Movie, TVSeries, Episode, User, AppSettings, WatchHistoryItem, WatchlistItem, LikedItem, AppNotification, ContentType, ContentItem, PublishedRelease } from '../types';
 import { initialSettings, defaultUsers, sampleMovies, sampleSeries } from '../data/mockData';
 import { subscribeToContent, subscribeToDeletedItems, fetchSettingsFromFirestore, saveSettingsToFirestore, subscribeToSettings, fetchActiveRelease, subscribeToActiveRelease, publishCatalogRelease, fetchAuthoritativeDeletedIds } from '../lib/firebaseContent';
@@ -6,10 +6,11 @@ import { resolveApiUrl } from '../lib/apiConfig';
 import { subscribeToUserNotifications, markNotificationAsRead, markAllNotificationsAsRead, createNotification, dismissNotificationForUser } from '../lib/firebaseNotifications';
 import { auth, db } from '../lib/firebase';
 import { onAuthStateChanged, User as FirebaseUser } from 'firebase/auth';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { collection, doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
 import { loginAdminWithEmail, loginAdminWithGoogle, registerAdminAccount, logoutAdminUser, verifyTokenWithBackend } from '../lib/firebaseAuth';
 import { authenticateWithPi } from '../lib/piAuth';
 import { getDeterministicEmoji, isUuidOrInternalId, getVisiblePiUsername } from '../lib/avatar';
+import { resolveActivePioneerIdentity } from '../lib/pioneerIdentity';
 
 interface AppContextType {
   // Theme
@@ -81,7 +82,9 @@ interface AppContextType {
 
   // Likes
   likedIds: string[];
+  likingContentIds: Record<string, boolean>;
   toggleLike: (movieId: string) => Promise<void>;
+  refreshContentLikes: (contentId?: string) => Promise<void>;
 
   // Notifications
   notifications: AppNotification[];
@@ -282,7 +285,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
   const [watchHistory, setWatchHistory] = useState<(WatchHistoryItem & { content?: Movie | TVSeries; episode?: Episode })[]>([]);
-  const [likedIds, setLikedIds] = useState<string[]>(['m-serengeti-whispers']);
+  const [likedIds, setLikedIds] = useState<string[]>([]);
+  const [likingContentIds, setLikingContentIds] = useState<Record<string, boolean>>({});
+  const inFlightLikeToggleRef = useRef<Set<string>>(new Set());
+  const liveLikeCountsRef = useRef<Record<string, number>>({});
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [isPiPaymentOpen, setIsPiPaymentOpen] = useState(false);
@@ -571,6 +577,37 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setActivePlayingItem(prev => (prev?.content.id === id ? null : prev));
   };
 
+  const applyLiveLikeCounts = useCallback((countsMap: Record<string, number>, mergeOnly = false) => {
+    if (!countsMap || typeof countsMap !== 'object') return;
+    if (mergeOnly) {
+      liveLikeCountsRef.current = { ...liveLikeCountsRef.current, ...countsMap };
+    } else {
+      liveLikeCountsRef.current = { ...countsMap };
+    }
+
+    const resolveCount = (id: string, fallback = 0): number => {
+      if (Object.prototype.hasOwnProperty.call(countsMap, id)) {
+        return Number(countsMap[id]) || 0;
+      }
+      if (!mergeOnly) return 0;
+      return fallback;
+    };
+
+    setMovies(prev => prev.map(m => {
+      const nextCount = resolveCount(m.id, m.likesCount || 0);
+      return m.likesCount === nextCount ? m : { ...m, likesCount: nextCount };
+    }));
+    setSeriesList(prev => prev.map(s => {
+      const nextCount = resolveCount(s.id, s.likesCount || 0);
+      return s.likesCount === nextCount ? s : { ...s, likesCount: nextCount };
+    }));
+    setSelectedContent(prev => {
+      if (!prev) return prev;
+      const nextCount = resolveCount(prev.id, prev.likesCount || 0);
+      return prev.likesCount === nextCount ? prev : { ...prev, likesCount: nextCount };
+    });
+  }, []);
+
   // Authoritative Published Release Snapshot handler (Requirements 1-7)
   const applyPublishedRelease = useCallback((release: PublishedRelease) => {
     if (!release || !Array.isArray(release.movies)) return;
@@ -582,12 +619,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       try { localStorage.setItem('piflix_deleted_content_ids', JSON.stringify(Array.from(deleted))); } catch {}
     }
 
+    const countsSnapshot = liveLikeCountsRef.current;
     const cleanMovies = sortNewestFirst(release.movies.filter(m => !deleted.has(m.id)).map((m: any) => ({
       ...m,
+      likesCount: Object.prototype.hasOwnProperty.call(countsSnapshot, m.id) ? countsSnapshot[m.id] : (Number(m.likesCount) || 0),
       genre: ensureGenreArray(m.genre, 'Action')
     })));
     const cleanSeries = sortNewestFirst(release.series.filter(s => !deleted.has(s.id)).map((s: any) => ({
       ...s,
+      likesCount: Object.prototype.hasOwnProperty.call(countsSnapshot, s.id) ? countsSnapshot[s.id] : (Number(s.likesCount) || 0),
       genre: ensureGenreArray(s.genre, 'Drama')
     })));
 
@@ -604,7 +644,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       localStorage.setItem('piflix_cached_series', JSON.stringify(cleanSeries));
     } catch {}
 
-    setSelectedContent(prev => (prev && deleted.has(prev.id) ? null : prev));
+    setSelectedContent(prev => {
+      if (!prev) return null;
+      if (deleted.has(prev.id)) return null;
+      const updated = cleanMovies.find(m => m.id === prev.id) || cleanSeries.find(s => s.id === prev.id);
+      return updated ? { ...prev, likesCount: updated.likesCount } : prev;
+    });
     setActivePlayingItem(prev => (prev && deleted.has(prev.content.id) ? null : prev));
   }, []);
 
@@ -732,9 +777,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const seriesFromItems = activeItems.filter(i => i.type === 'series' || i.id.startsWith('s-'));
 
     setMovies(prev => {
+      const prevMap = new Map(prev.map(m => [m.id, m]));
+      const countsSnapshot = liveLikeCountsRef.current;
       // Build incoming movies map
       const incomingMoviesMap = new Map<string, Movie>();
       moviesFromItems.forEach(item => {
+        const existingLikesCount = Object.prototype.hasOwnProperty.call(countsSnapshot, item.id)
+          ? countsSnapshot[item.id]
+          : (prevMap.get(item.id)?.likesCount ?? Number((item as any).likesCount) ?? 0);
         incomingMoviesMap.set(item.id, {
           id: item.id,
           title: item.title,
@@ -760,8 +810,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isPublished: item.published !== false,
           published: item.published !== false,
           qualityBadge: item.quality || 'HD',
-          viewsCount: 0,
-          likesCount: 0,
+          viewsCount: prevMap.get(item.id)?.viewsCount ?? 0,
+          likesCount: existingLikesCount,
           createdAt: item.createdAt || new Date().toISOString(),
           updatedAt: item.updatedAt || new Date().toISOString()
         });
@@ -771,12 +821,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return sortNewestFirst(Array.from(incomingMoviesMap.values()).filter(m => !deleted.has(m.id)));
     });
 
-    setSeriesList(() => {
+    setSeriesList(prev => {
+      const prevMap = new Map(prev.map(s => [s.id, s]));
+      const countsSnapshot = liveLikeCountsRef.current;
       const incomingSeriesMap = new Map<string, TVSeries>();
       seriesFromItems.forEach(item => {
         const resolvedSeasons = item.seasons;
         const resolvedEpisodes = (item.episodes as any);
         const resolvedCount = item.seasonsCount || (resolvedSeasons ? resolvedSeasons.length : 1);
+        const existingLikesCount = Object.prototype.hasOwnProperty.call(countsSnapshot, item.id)
+          ? countsSnapshot[item.id]
+          : (prevMap.get(item.id)?.likesCount ?? Number((item as any).likesCount) ?? 0);
 
         incomingSeriesMap.set(item.id, {
           id: item.id,
@@ -801,8 +856,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           isPublished: item.published !== false,
           published: item.published !== false,
           qualityBadge: item.quality || 'HD',
-          viewsCount: 0,
-          likesCount: 0,
+          viewsCount: prevMap.get(item.id)?.viewsCount ?? 0,
+          likesCount: existingLikesCount,
           seasonsCount: resolvedCount,
           seasons: resolvedSeasons,
           episodes: resolvedEpisodes,
@@ -816,20 +871,64 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   };
 
+  const getEffectiveLikeUserId = useCallback((): string => {
+    const pioneer = resolveActivePioneerIdentity(currentUser);
+    return pioneer.isAuthenticated ? pioneer.userId : (currentUser?.id || 'usr_demo');
+  }, [currentUser]);
+
+  const refreshContentLikes = useCallback(async (contentId?: string) => {
+    try {
+      const effectiveUserId = getEffectiveLikeUserId();
+      const ts = Date.now();
+      if (contentId) {
+        const res = await fetch(
+          resolveApiUrl(`/api/content/${encodeURIComponent(contentId)}/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data?.success) {
+          const nextCount = Number(data.likesCount) || 0;
+          applyLiveLikeCounts({ [contentId]: nextCount }, true);
+          setLikedIds(prev => (data.liked ? Array.from(new Set([...prev, contentId])) : prev.filter(id => id !== contentId)));
+        }
+        return;
+      }
+
+      const [countsRes, userLikesRes] = await Promise.all([
+        fetch(resolveApiUrl(`/api/likes/counts?_t=${ts}`)).then(r => r.json()).catch(() => null),
+        fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => null)
+      ]);
+      if (countsRes?.success && countsRes.counts && typeof countsRes.counts === 'object') {
+        applyLiveLikeCounts(countsRes.counts, false);
+      }
+      if (Array.isArray(userLikesRes)) {
+        setLikedIds(userLikesRes);
+      }
+    } catch {
+      // ignore transient network error
+    }
+  }, [getEffectiveLikeUserId, applyLiveLikeCounts]);
+
   // Load initial content & settings from authoritative source with safe cache revalidation
   const refreshContent = async () => {
     try {
       const deleted = getDeletedIds();
       const timestamp = Date.now();
-      const [authoritativeDeletedIds, releaseRes, settingsRes, historyRes, watchlistRes, notifsRes, likesRes] = await Promise.all([
+      const effectiveUserId = getEffectiveLikeUserId();
+      const [authoritativeDeletedIds, releaseRes, settingsRes, historyRes, watchlistRes, notifsRes, likesRes, likeCountsRes] = await Promise.all([
         fetchAuthoritativeDeletedIds().catch(() => []),
         fetchActiveRelease(),
         fetch(resolveApiUrl(`/api/settings?_t=${timestamp}`)).then(r => r.json()).catch(() => null),
-        fetch(resolveApiUrl(`/api/history?userId=${currentUser.id}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/watchlist?userId=${currentUser.id}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/notifications?userId=${currentUser.id}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/likes?userId=${currentUser.id}&_t=${timestamp}`)).then(r => r.json()).catch(() => [])
+        fetch(resolveApiUrl(`/api/history?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/watchlist?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/notifications?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/likes/counts?_t=${timestamp}`)).then(r => r.json()).catch(() => null)
       ]);
+
+      if (likeCountsRes?.success && likeCountsRes.counts && typeof likeCountsRes.counts === 'object') {
+        liveLikeCountsRef.current = { ...likeCountsRes.counts };
+      }
 
       if (Array.isArray(authoritativeDeletedIds) && authoritativeDeletedIds.length > 0) {
         authoritativeDeletedIds.forEach(id => deleted.add(id));
@@ -873,6 +972,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (Array.isArray(moviesRes)) {
           const cleanMovies = sortNewestFirst(moviesRes.filter((m: Movie) => !deleted.has(m.id)).map((m: any) => ({
             ...m,
+            likesCount: Object.prototype.hasOwnProperty.call(liveLikeCountsRef.current, m.id) ? liveLikeCountsRef.current[m.id] : (Number(m.likesCount) || 0),
             genre: ensureGenreArray(m.genre, 'Action')
           })));
           setMovies(cleanMovies);
@@ -881,6 +981,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (Array.isArray(seriesRes)) {
           const cleanSeries = sortNewestFirst(seriesRes.filter((s: TVSeries) => !deleted.has(s.id)).map((s: any) => ({
             ...s,
+            likesCount: Object.prototype.hasOwnProperty.call(liveLikeCountsRef.current, s.id) ? liveLikeCountsRef.current[s.id] : (Number(s.likesCount) || 0),
             genre: ensureGenreArray(s.genre, 'Drama')
           })));
           setSeriesList(cleanSeries);
@@ -888,6 +989,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }
       }
 
+      if (likeCountsRes?.success && likeCountsRes.counts && typeof likeCountsRes.counts === 'object') {
+        applyLiveLikeCounts(likeCountsRes.counts, false);
+      }
       if (settingsRes && settingsRes.appName) {
         setSettings(prev => {
           const merged = { ...prev, ...settingsRes };
@@ -923,6 +1027,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }, false);
     return () => unsubscribe();
   }, []);
+
+  // Real-time Firestore Likes sync: Multi-user live like counts across Movies & Series
+  useEffect(() => {
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    let initialDone = false;
+    const unsubscribe = onSnapshot(collection(db, 'likes'), (snapshot) => {
+      const firestoreUniqueUsers = new Map<string, Set<string>>();
+      const currentUserId = getEffectiveLikeUserId();
+      const myLikedInFirestore: string[] = [];
+
+      snapshot.forEach(docSnap => {
+        const d = docSnap.data() as Partial<LikedItem>;
+        if (!d?.contentId || !d?.userId) return;
+        let usersSet = firestoreUniqueUsers.get(d.contentId);
+        if (!usersSet) {
+          usersSet = new Set<string>();
+          firestoreUniqueUsers.set(d.contentId, usersSet);
+        }
+        usersSet.add(d.userId);
+        if (d.userId === currentUserId) {
+          myLikedInFirestore.push(d.contentId);
+        }
+      });
+
+      const fsCounts: Record<string, number> = {};
+      firestoreUniqueUsers.forEach((set, cid) => {
+        fsCounts[cid] = set.size;
+      });
+
+      if (snapshot.docChanges().length > 0 && initialDone) {
+        applyLiveLikeCounts(fsCounts, false);
+        setLikedIds(Array.from(new Set(myLikedInFirestore)));
+        if (debounceTimer) clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(() => {
+          refreshContentLikes();
+        }, 250);
+      } else {
+        initialDone = true;
+      }
+    }, (err) => {
+      console.warn('[Firestore Likes Listener Notice]:', err);
+    });
+
+    return () => {
+      if (debounceTimer) clearTimeout(debounceTimer);
+      unsubscribe();
+    };
+  }, [getEffectiveLikeUserId, applyLiveLikeCounts, refreshContentLikes]);
 
   // Real-time Firestore deleted items registry sync: Instantly removes deleted titles across all app views
   useEffect(() => {
@@ -1149,20 +1301,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     const fetchUserData = async () => {
       try {
-        const [histRes, watchRes, likesRes] = await Promise.all([
-          fetch(`/api/history?userId=${currentUser.id}`).then(r => r.json()).catch(() => []),
-          fetch(`/api/watchlist?userId=${currentUser.id}`).then(r => r.json()).catch(() => []),
-          fetch(`/api/likes?userId=${currentUser.id}`).then(r => r.json()).catch(() => [])
+        const effectiveUserId = getEffectiveLikeUserId();
+        const ts = Date.now();
+        const [histRes, watchRes, likesRes, likeCountsRes] = await Promise.all([
+          fetch(resolveApiUrl(`/api/history?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
+          fetch(resolveApiUrl(`/api/watchlist?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
+          fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
+          fetch(resolveApiUrl(`/api/likes/counts?_t=${ts}`)).then(r => r.json()).catch(() => null)
         ]);
         if (Array.isArray(histRes)) setWatchHistory(histRes);
         if (Array.isArray(watchRes)) setWatchlist(watchRes);
         if (Array.isArray(likesRes)) setLikedIds(likesRes);
+        if (likeCountsRes?.success && likeCountsRes.counts && typeof likeCountsRes.counts === 'object') {
+          applyLiveLikeCounts(likeCountsRes.counts, false);
+        }
       } catch (err) {
         console.warn('Failed loading user-specific data:', err);
       }
     };
     fetchUserData();
-  }, [currentUser?.id]);
+  }, [currentUser?.id, getEffectiveLikeUserId, applyLiveLikeCounts]);
 
   const updateProfileEmoji = async (newEmoji: string) => {
     if (!currentUser?.id) return;
@@ -1306,34 +1464,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const toggleLike = async (contentId: string) => {
+    if (!contentId || inFlightLikeToggleRef.current.has(contentId)) {
+      return;
+    }
+
+    inFlightLikeToggleRef.current.add(contentId);
+    setLikingContentIds(prev => ({ ...prev, [contentId]: true }));
+
     try {
-      const res = await fetch(`/api/content/${contentId}/like`, {
+      const effectiveUserId = getEffectiveLikeUserId();
+      const res = await fetch(resolveApiUrl(`/api/content/${encodeURIComponent(contentId)}/like`), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ userId: currentUser.id })
+        body: JSON.stringify({ userId: effectiveUserId })
       });
       const data = await res.json();
-      if (data.success) {
+      if (res.ok && data?.success) {
+        const nextCount = Number(data.likesCount) || 0;
+        liveLikeCountsRef.current = {
+          ...liveLikeCountsRef.current,
+          [contentId]: nextCount
+        };
         if (data.liked) {
           setLikedIds(prev => Array.from(new Set([...prev, contentId])));
         } else {
           setLikedIds(prev => prev.filter(id => id !== contentId));
         }
         setMovies(prev =>
-          prev.map(m => (m.id === contentId ? { ...m, likesCount: data.likesCount } : m))
+          prev.map(m => (m.id === contentId ? { ...m, likesCount: nextCount } : m))
         );
         setSeriesList(prev =>
-          prev.map(s => (s.id === contentId ? { ...s, likesCount: data.likesCount } : s))
+          prev.map(s => (s.id === contentId ? { ...s, likesCount: nextCount } : s))
         );
         setSelectedContent(prev =>
-          prev && prev.id === contentId ? { ...prev, likesCount: data.likesCount } : prev
+          prev && prev.id === contentId ? { ...prev, likesCount: nextCount } : prev
         );
+      } else {
+        await refreshContentLikes(contentId);
       }
     } catch (e) {
-      // local fallback
-      setLikedIds(prev =>
-        prev.includes(contentId) ? prev.filter(id => id !== contentId) : [...prev, contentId]
-      );
+      console.warn('Like toggle failed:', e);
+      await refreshContentLikes(contentId);
+    } finally {
+      inFlightLikeToggleRef.current.delete(contentId);
+      setLikingContentIds(prev => {
+        const next = { ...prev };
+        delete next[contentId];
+        return next;
+      });
     }
   };
 
@@ -1490,7 +1668,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         isInWatchlist,
         recordProgress,
         likedIds,
+        likingContentIds,
         toggleLike,
+        refreshContentLikes,
         notifications,
         unreadNotifsCount,
         markNotificationsRead,

@@ -134,10 +134,30 @@ service cloud.firestore {
       allow create, update, delete: if true;
     }
 
-    // Likes collection (persistent likes for movies and series)
+    function isValidContentLike(data) {
+      return data.keys().hasAll(['id', 'userId', 'contentId', 'contentType', 'likedAt']) &&
+             data.keys().hasOnly(['id', 'userId', 'contentId', 'contentType', 'likedAt']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userId != 'usr_test' &&
+             data.userId != 'usr_pioneer_tester' &&
+             data.contentId is string && data.contentId.size() > 0 && data.contentId.size() <= 128 &&
+             data.contentType is string && (data.contentType == 'movie' || data.contentType == 'series') &&
+             data.likedAt is string && data.likedAt.size() > 0 && data.likedAt.size() <= 100;
+    }
+
+    // Likes collection (persistent likes for movies and series, single record per userId+contentId)
     match /likes/{likeId} {
       allow read: if true;
-      allow create, update, delete: if true;
+      allow create: if likeId.size() > 0 && likeId.size() <= 200 &&
+                       likeId.matches('^[a-zA-Z0-9_\\-]+$') &&
+                       isValidContentLike(incoming());
+      allow update: if likeId.size() > 0 && likeId.size() <= 200 &&
+                       likeId.matches('^[a-zA-Z0-9_\\-]+$') &&
+                       isValidContentLike(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().contentId == existing().contentId;
+      allow delete: if isAdmin() || (likeId.size() > 0 && likeId.size() <= 200 && likeId.matches('^[a-zA-Z0-9_\\-]+$'));
     }
 
     // Reviews & Ratings collection (persistent user ratings and comments)

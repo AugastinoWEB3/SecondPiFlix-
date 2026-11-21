@@ -24,7 +24,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     toggleWatchlist,
     isInWatchlist,
     likedIds,
+    likingContentIds,
     toggleLike,
+    refreshContentLikes,
     movies,
     seriesList,
     currentUser,
@@ -124,6 +126,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
   const isSeries = selectedContentType === 'series' || 'seasonsCount' in selectedContent;
   const inList = isInWatchlist(selectedContent.id);
   const isLiked = likedIds.includes(selectedContent.id);
+  const liveContentItem = (isSeries ? seriesList : movies).find(item => item.id === selectedContent.id);
+  const displayedLikesCount = Math.max(0, Number(liveContentItem?.likesCount ?? selectedContent.likesCount ?? 0) || 0);
+  const isLikePending = Boolean(likingContentIds[selectedContent.id]);
 
   // TV Series Seasons & Episodes state
   const [seasons, setSeasons] = useState<Season[]>([]);
@@ -151,8 +156,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
   // Trailer preview state
   const [showTrailerPreview, setShowTrailerPreview] = useState(false);
 
-  // Fetch Series details or Reviews
+  // Fetch Series details, Likes, and Reviews
   useEffect(() => {
+    refreshContentLikes(selectedContent.id);
     if (isSeries) {
       setLoadingEpisodes(true);
       const initialSeasonFromUrl = (() => {
@@ -243,9 +249,10 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
       })
       .catch(() => {});
 
-    // Live sync from Firestore (reviews and review_replies)
+    // Live sync from Firestore (reviews, review_replies, and likes)
     let unsubscribeReviews: (() => void) | null = null;
     let unsubscribeReplies: (() => void) | null = null;
+    let unsubscribeLikes: (() => void) | null = null;
     try {
       const q = query(
         collection(db, 'reviews'),
@@ -323,6 +330,22 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
       }, (err) => {
         console.warn('Notice listening to Firestore review replies:', err);
       });
+      const qLikes = query(
+        collection(db, 'likes'),
+        where('contentId', '==', selectedContent.id)
+      );
+      let likesInitialDone = false;
+      unsubscribeLikes = onSnapshot(qLikes, (snapshot) => {
+        if (!likesInitialDone) {
+          likesInitialDone = true;
+          return;
+        }
+        if (snapshot.docChanges().length > 0) {
+          refreshContentLikes(selectedContent.id);
+        }
+      }, () => {
+        // fallback handled by server polling / AppContext
+      });
     } catch {
       // offline / fallback
     }
@@ -330,8 +353,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     return () => {
       if (unsubscribeReviews) unsubscribeReviews();
       if (unsubscribeReplies) unsubscribeReplies();
+      if (unsubscribeLikes) unsubscribeLikes();
     };
-  }, [selectedContent.id, isSeries]);
+  }, [selectedContent.id, isSeries, refreshContentLikes]);
 
   // Filter episodes strictly for the selected TV series and selected season
   const currentSeasonObj = selectedSeasonNumber !== null
@@ -686,13 +710,19 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                 )}
               </button>
 
-              {/* Like / favorite button */}
+              {/* Like / favorite button with real-time numerical count */}
               <button
                 onClick={() => toggleLike(selectedContent.id)}
-                className="p-2.5 sm:p-3 bg-zinc-900/80 hover:bg-zinc-800 text-white rounded-xl border border-zinc-700/70 transition hover:scale-105 backdrop-blur-md"
-                title="Like"
+                disabled={isLikePending}
+                aria-label={`Like (${displayedLikesCount})`}
+                aria-pressed={isLiked}
+                className={`px-3.5 sm:px-4 py-2.5 sm:py-3 bg-zinc-900/80 hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs sm:text-sm border border-zinc-700/70 transition hover:scale-105 active:scale-95 flex items-center gap-1.5 backdrop-blur-md ${isLikePending ? 'opacity-75 cursor-wait' : ''}`}
+                title={isLiked ? 'Unlike' : 'Like'}
               >
-                <Heart className={`w-4 h-4 sm:w-5 sm:h-5 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-zinc-300'}`} />
+                <Heart className={`w-4 h-4 sm:w-5 sm:h-5 transition-transform ${isLiked ? 'fill-rose-500 text-rose-500 scale-105' : 'text-zinc-300'}`} />
+                <span className="tabular-nums text-xs sm:text-sm font-semibold text-zinc-100">
+                  {displayedLikesCount.toLocaleString()}
+                </span>
               </button>
 
               {/* Share button */}

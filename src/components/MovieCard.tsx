@@ -10,7 +10,7 @@ interface MovieCardProps {
 }
 
 export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'poster' }) => {
-  const { openDetails, playVideo, toggleWatchlist, isInWatchlist, likedIds, toggleLike, theme } = useApp();
+  const { openDetails, playVideo, toggleWatchlist, isInWatchlist, likedIds, likingContentIds, toggleLike, theme } = useApp();
 
   if (!content || !content.id) {
     return null;
@@ -104,8 +104,9 @@ export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'po
               e.stopPropagation();
               toggleLike(content.id);
             }}
-            className="w-9 h-9 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-white flex items-center justify-center shadow transition hover:scale-105"
-            title="Like"
+            disabled={Boolean(likingContentIds[content.id])}
+            className="w-9 h-9 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-white flex items-center justify-center shadow transition hover:scale-105 disabled:opacity-70"
+            title={isLiked ? 'Unlike' : 'Like'}
           >
             <Heart className={`w-4 h-4 ${isLiked ? 'fill-rose-500 text-rose-500' : 'text-zinc-300'}`} />
           </button>
