@@ -9,8 +9,14 @@ export const Footer: React.FC = () => {
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
   const isDark = theme === 'dark';
 
+  const handleFooterNav = (tab: 'home' | 'movies' | 'series' | 'trending' | 'watchlist' | 'premium' | 'admin') => {
+    setShowDmcaModal(false);
+    setShowPrivacyModal(false);
+    setActiveTab(tab);
+  };
+
   return (
-    <footer className={`w-full border-t text-xs pb-20 md:pb-10 pt-12 transition-colors duration-200 ${
+    <footer className={`relative z-10 w-full border-t text-xs pb-20 md:pb-10 pt-12 transition-colors duration-200 ${
       isDark ? 'bg-[#08090f] border-zinc-900 text-zinc-400' : 'bg-slate-100/80 border-slate-200 text-slate-600'
     }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-5 md:px-6 lg:px-8 space-y-8 sm:space-y-10">
@@ -35,27 +41,47 @@ export const Footer: React.FC = () => {
             <h4 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>Explore</h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <button onClick={() => setActiveTab('home')} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('home')}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   Home Feed
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('movies')} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('movies')}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   Feature Movies
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('series')} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('series')}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   Series
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('trending')} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('trending')}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   Trending Top 10
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('watchlist')} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('watchlist')}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   My List
                 </button>
               </li>
@@ -67,7 +93,11 @@ export const Footer: React.FC = () => {
             <h4 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>VIP SUBSCRIPTIONS</h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <button onClick={() => setActiveTab('premium')} className="text-amber-600 dark:text-amber-400 hover:underline transition font-semibold">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('premium')}
+                  className="text-amber-600 dark:text-amber-400 hover:underline transition font-semibold cursor-pointer touch-manipulation text-left"
+                >
                   VIP Ad-Free Pass
                 </button>
               </li>
@@ -85,17 +115,29 @@ export const Footer: React.FC = () => {
             <h4 className={`font-bold text-xs uppercase tracking-wider ${isDark ? 'text-white' : 'text-slate-900'}`}>Compliance</h4>
             <ul className="space-y-2 text-xs">
               <li>
-                <button onClick={() => setShowDmcaModal(true)} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => setShowDmcaModal(true)}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   DMCA Copyright Notice
                 </button>
               </li>
               <li>
-                <button onClick={() => setShowPrivacyModal(true)} className="hover:text-purple-500 transition">
+                <button
+                  type="button"
+                  onClick={() => setShowPrivacyModal(true)}
+                  className="hover:text-purple-500 transition cursor-pointer touch-manipulation text-left"
+                >
                   Privacy Policy &amp; Terms
                 </button>
               </li>
               <li>
-                <button onClick={() => setActiveTab('admin')} className="hover:text-purple-500 transition flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => handleFooterNav('admin')}
+                  className="hover:text-purple-500 transition flex items-center gap-1 cursor-pointer touch-manipulation text-left"
+                >
                   <span>Admin CMS</span>
                 </button>
               </li>

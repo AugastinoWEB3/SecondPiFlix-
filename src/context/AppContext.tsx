@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { Movie, TVSeries, Episode, User, AppSettings, WatchHistoryItem, WatchlistItem, LikedItem, AppNotification, ContentType, ContentItem, PublishedRelease } from '../types';
 import { initialSettings, defaultUsers, sampleMovies, sampleSeries } from '../data/mockData';
-import { subscribeToContent, subscribeToDeletedItems, fetchSettingsFromFirestore, saveSettingsToFirestore, subscribeToSettings, fetchActiveRelease, subscribeToActiveRelease, publishCatalogRelease, fetchAuthoritativeDeletedIds } from '../lib/firebaseContent';
+import { subscribeToContent, subscribeToDeletedItems, fetchSettingsFromFirestore, saveSettingsToFirestore, subscribeToSettings, fetchActiveRelease, subscribeToActiveRelease, publishCatalogRelease, fetchAuthoritativeDeletedIds, fetchReleaseVersion } from '../lib/firebaseContent';
 import { resolveApiUrl } from '../lib/apiConfig';
 import { subscribeToUserNotifications, markNotificationAsRead, markAllNotificationsAsRead, createNotification, dismissNotificationForUser } from '../lib/firebaseNotifications';
 import { auth, db } from '../lib/firebase';
@@ -75,8 +75,13 @@ interface AppContextType {
 
   // Watchlist & History
   watchlist: WatchlistItem[];
+  isWatchlistLoading: boolean;
+  watchlistPendingIds: Record<string, boolean>;
+  watchlistError: { contentId: string; message: string; canRetry?: boolean } | null;
+  clearWatchlistError: () => void;
   watchHistory: (WatchHistoryItem & { content?: Movie | TVSeries; episode?: Episode })[];
   toggleWatchlist: (contentId: string, contentType: ContentType) => Promise<boolean>;
+  refreshWatchlist: () => Promise<WatchlistItem[]>;
   isInWatchlist: (contentId: string) => boolean;
   recordProgress: (contentId: string, contentType: ContentType, progressSeconds: number, durationSeconds: number, episodeId?: string) => Promise<void>;
 
@@ -272,10 +277,141 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch {}
     return Array.isArray(sampleSeries) ? sampleSeries : [];
   });
-  const [activeTab, setActiveTab] = useState<'home' | 'movies' | 'series' | 'trending' | 'news' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile'>('home');
+  const VALID_TABS = new Set<string>(['home', 'movies', 'series', 'trending', 'news', 'search', 'watchlist', 'premium', 'admin']);
+  type AppTab = 'home' | 'movies' | 'series' | 'trending' | 'news' | 'search' | 'watchlist' | 'premium' | 'admin' | 'profile';
+
+  const resolveInitialTab = (): AppTab => {
+    if (typeof window === 'undefined') return 'home';
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('news') || params.get('newsPost')) return 'news';
+      const tabParam = params.get('tab');
+      if (tabParam && VALID_TABS.has(tabParam)) {
+        return tabParam as AppTab;
+      }
+    } catch {
+      // ignore URL parse issues
+    }
+    return 'home';
+  };
+
+  const [activeTab, setActiveTabState] = useState<AppTab>(() => resolveInitialTab());
+  const activeTabRef = useRef<AppTab>(activeTab);
 
   const [selectedContent, setSelectedContent] = useState<Movie | TVSeries | null>(null);
   const [selectedContentType, setSelectedContentType] = useState<ContentType>('movie');
+
+  const scrollViewportToTop = useCallback(() => {
+    if (typeof window === 'undefined') return;
+    const resetScroll = () => {
+      try {
+        window.scrollTo(0, 0);
+        if (document.documentElement) document.documentElement.scrollTop = 0;
+        if (document.body) document.body.scrollTop = 0;
+      } catch {
+        // ignore scroll errors in restricted contexts
+      }
+    };
+    resetScroll();
+    if (typeof window.requestAnimationFrame === 'function') {
+      window.requestAnimationFrame(resetScroll);
+    }
+  }, []);
+
+  const setActiveTab = useCallback((nextTab: AppTab) => {
+    const normalizedTab: AppTab = VALID_TABS.has(nextTab) ? nextTab : 'home';
+    const prevTab = activeTabRef.current;
+    activeTabRef.current = normalizedTab;
+
+    // Close open content details modal when navigating between pages
+    setSelectedContent(prev => {
+      if (prev && typeof window !== 'undefined') {
+        try {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('content');
+          url.searchParams.delete('season');
+          url.searchParams.delete('movie');
+          url.searchParams.delete('series');
+          if (window.history && typeof window.history.replaceState === 'function') {
+            window.history.replaceState(
+              window.history.state || {},
+              '',
+              url.pathname + (url.search ? url.search : '') + url.hash
+            );
+          }
+        } catch {
+          // ignore
+        }
+      }
+      return null;
+    });
+
+    setActiveTabState(normalizedTab);
+
+    if (typeof window !== 'undefined' && prevTab !== normalizedTab) {
+      try {
+        const url = new URL(window.location.href);
+        if (normalizedTab === 'home') {
+          url.searchParams.delete('tab');
+        } else {
+          url.searchParams.set('tab', normalizedTab);
+        }
+        if (normalizedTab !== 'news') {
+          url.searchParams.delete('news');
+          url.searchParams.delete('newsPost');
+        }
+        url.searchParams.delete('content');
+        url.searchParams.delete('season');
+        url.searchParams.delete('movie');
+        url.searchParams.delete('series');
+
+        const nextUrl = url.pathname + (url.search ? url.search : '') + url.hash;
+        if (window.history && typeof window.history.pushState === 'function') {
+          window.history.pushState({ piflixTab: normalizedTab }, '', nextUrl);
+        }
+      } catch (err) {
+        console.info('[PiFlix Navigation] Safe pushState skip:', err);
+      }
+    }
+
+    scrollViewportToTop();
+  }, [scrollViewportToTop]);
+
+  // Synchronize Browser & Pi Browser back/forward navigation with activeTab
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      if (window.history && typeof window.history.replaceState === 'function') {
+        const currentState = window.history.state;
+        if (!currentState || !currentState.piflixTab) {
+          window.history.replaceState(
+            { ...(currentState || {}), piflixTab: activeTabRef.current },
+            '',
+            window.location.href
+          );
+        }
+      }
+    } catch {
+      // ignore sandboxed replaceState restrictions
+    }
+
+    const handlePopState = (event: PopStateEvent) => {
+      const stateTab = event.state?.piflixTab;
+      const targetTab: AppTab =
+        stateTab && VALID_TABS.has(stateTab) ? (stateTab as AppTab) : resolveInitialTab();
+
+      activeTabRef.current = targetTab;
+      setActiveTabState(targetTab);
+      setSelectedContent(null);
+      setActivePlayingItem(null);
+      setIsPiPaymentOpen(false);
+      setIsSubscriptionDetailsOpen(false);
+      scrollViewportToTop();
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [scrollViewportToTop]);
 
   const [activePlayingItem, setActivePlayingItem] = useState<{
     content: Movie | TVSeries;
@@ -284,11 +420,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   } | null>(null);
 
   const [watchlist, setWatchlist] = useState<WatchlistItem[]>([]);
+  const [isWatchlistLoading, setIsWatchlistLoading] = useState<boolean>(false);
+  const [watchlistPendingIds, setWatchlistPendingIds] = useState<Record<string, boolean>>({});
+  const [watchlistError, setWatchlistError] = useState<{ contentId: string; message: string; canRetry?: boolean } | null>(null);
+  const clearWatchlistError = useCallback(() => setWatchlistError(null), []);
+  const inFlightWatchlistToggleRef = useRef<Set<string>>(new Set());
+  const refreshPiJwtPromiseRef = useRef<Promise<string | null> | null>(null);
+  const currentUserRef = useRef<User>(currentUser);
+  currentUserRef.current = currentUser;
+  const previousLoadedWatchlistUserRef = useRef<string>('');
+  const activeWatchlistOwnerRef = useRef<string>(currentUser?.id || '');
+  const watchlistSyncEpochRef = useRef<number>(0);
+  activeWatchlistOwnerRef.current = currentUser?.id || '';
   const [watchHistory, setWatchHistory] = useState<(WatchHistoryItem & { content?: Movie | TVSeries; episode?: Episode })[]>([]);
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [likingContentIds, setLikingContentIds] = useState<Record<string, boolean>>({});
   const inFlightLikeToggleRef = useRef<Set<string>>(new Set());
   const liveLikeCountsRef = useRef<Record<string, number>>({});
+  const latestReleaseRevisionRef = useRef<number>(currentRelease?.revision || 0);
+  const latestServerSignatureRef = useRef<string>('');
+  const catalogSyncInFlightRef = useRef<Promise<boolean> | null>(null);
+  const lastCatalogCheckAtRef = useRef<number>(0);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
 
   const [isPiPaymentOpen, setIsPiPaymentOpen] = useState(false);
@@ -307,34 +459,54 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // Pi Network authentication states
   const [isPiAuthenticating, setIsPiAuthenticating] = useState<boolean>(false);
   const [piAuthError, setPiAuthError] = useState<string | null>(null);
+  const piAuthInFlightRef = useRef<Promise<{ success: boolean; error?: string; user?: User }> | null>(null);
 
   const clearPiAuthError = () => setPiAuthError(null);
 
-  const signInWithPi = async (silent: boolean = false): Promise<{ success: boolean; error?: string; user?: User }> => {
-    setIsPiAuthenticating(true);
-    setPiAuthError(null);
-    try {
-      const result = await authenticateWithPi({ isAuto: silent });
-      if (result.success && result.user) {
-        setCurrentUser(result.user);
-        setIsPiAuthenticating(false);
-        return { success: true, user: result.user };
-      } else {
-        const errMsg = result.error || 'Pi Network authentication failed';
-        if (!silent) {
-          setPiAuthError(errMsg);
+  const signInWithPi = (silent: boolean = false): Promise<{ success: boolean; error?: string; user?: User }> => {
+    if (piAuthInFlightRef.current) {
+      return piAuthInFlightRef.current;
+    }
+
+    const authPromise = (async (): Promise<{ success: boolean; error?: string; user?: User }> => {
+      setIsPiAuthenticating(true);
+      setPiAuthError(null);
+      try {
+        const result = await authenticateWithPi({ isAuto: silent });
+        if (result.success && result.user) {
+          activeWatchlistOwnerRef.current = result.user.id;
+          setCurrentUser(result.user);
+          if (typeof window !== 'undefined') {
+            const existingJwt = localStorage.getItem('piflix_user_token');
+            const hasPiAccessToken = Boolean(localStorage.getItem('piflix_pi_access_token'));
+            if (hasPiAccessToken && !isStoredJwtValidForUser(existingJwt, result.user.id)) {
+              await refreshPiSessionJwt();
+            }
+          }
+          setIsPiAuthenticating(false);
+          return { success: true, user: result.user };
         } else {
-          console.info('[Pi Auth] Auto-authentication check:', errMsg);
+          const errMsg = result.error || 'Pi Network authentication failed';
+          if (!silent) {
+            setPiAuthError(errMsg);
+          } else {
+            console.info('[Pi Auth] Auto-authentication check:', errMsg);
+          }
+          setIsPiAuthenticating(false);
+          return { success: false, error: errMsg };
         }
+      } catch (err: any) {
+        const errMsg = err?.message || 'Unexpected error during Pi authentication';
+        if (!silent) setPiAuthError(errMsg);
         setIsPiAuthenticating(false);
         return { success: false, error: errMsg };
+      } finally {
+        piAuthInFlightRef.current = null;
       }
-    } catch (err: any) {
-      const errMsg = err?.message || 'Unexpected error during Pi authentication';
-      if (!silent) setPiAuthError(errMsg);
-      setIsPiAuthenticating(false);
-      return { success: false, error: errMsg };
-    }
+    })();
+
+    piAuthInFlightRef.current = authPromise;
+    return authPromise;
   };
 
   // Requirement: Trigger Pi authentication automatically when the app loads
@@ -609,8 +781,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   // Authoritative Published Release Snapshot handler (Requirements 1-7)
-  const applyPublishedRelease = useCallback((release: PublishedRelease) => {
+  const applyPublishedRelease = useCallback((release: PublishedRelease, options?: { force?: boolean }) => {
     if (!release || !Array.isArray(release.movies)) return;
+
+    const incomingRevision = Number(release.revision) || 0;
+    if (!options?.force && latestReleaseRevisionRef.current > 0 && incomingRevision > 0 && incomingRevision < latestReleaseRevisionRef.current) {
+      // Prevent stale cached Firestore snapshots from overwriting a newer release already applied
+      return;
+    }
+    if (incomingRevision > 0) {
+      latestReleaseRevisionRef.current = options?.force
+        ? incomingRevision
+        : Math.max(latestReleaseRevisionRef.current, incomingRevision);
+    }
+
     const deleted = getDeletedIds();
 
     // Incorporate any deleted content IDs from the canonical release
@@ -648,7 +832,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!prev) return null;
       if (deleted.has(prev.id)) return null;
       const updated = cleanMovies.find(m => m.id === prev.id) || cleanSeries.find(s => s.id === prev.id);
-      return updated ? { ...prev, likesCount: updated.likesCount } : prev;
+      return updated ? { ...prev, ...updated, likesCount: updated.likesCount } : prev;
     });
     setActivePlayingItem(prev => (prev && deleted.has(prev.content.id) ? null : prev));
   }, []);
@@ -768,13 +952,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   // Helper to merge ContentItems into Movie / TVSeries state
-  const mergeContentItems = (items: ContentItem[]) => {
-    if (!items || !Array.isArray(items)) return;
+  const mergeContentItems = useCallback((items: ContentItem[]) => {
+    if (!items || !Array.isArray(items) || items.length === 0) return;
     const deleted = getDeletedIds();
     const activeItems = items.filter(i => !deleted.has(i.id) && i.published !== false);
 
     const moviesFromItems = activeItems.filter(i => i.type === 'movie' || (!i.type && !i.id.startsWith('s-')));
-    const seriesFromItems = activeItems.filter(i => i.type === 'series' || i.id.startsWith('s-'));
+    const seriesFromItems = activeItems.filter(i => i.type === 'series' || (!i.type && i.id.startsWith('s-')));
 
     setMovies(prev => {
       const prevMap = new Map(prev.map(m => [m.id, m]));
@@ -869,12 +1053,294 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // The live Firestore content snapshot directly updates series state:
       return sortNewestFirst(Array.from(incomingSeriesMap.values()).filter(s => !deleted.has(s.id)));
     });
-  };
+
+    setSelectedContent(prev => {
+      if (!prev) return null;
+      if (deleted.has(prev.id)) return null;
+      const updatedItem = activeItems.find(i => i.id === prev.id);
+      if (!updatedItem) return prev;
+      const countsSnapshot = liveLikeCountsRef.current;
+      const nextLikesCount = Object.prototype.hasOwnProperty.call(countsSnapshot, prev.id)
+        ? countsSnapshot[prev.id]
+        : (prev.likesCount ?? Number((updatedItem as any).likesCount) ?? 0);
+      return {
+        ...prev,
+        title: updatedItem.title || prev.title,
+        description: updatedItem.description ?? prev.description,
+        poster: updatedItem.coverImageUrl || prev.poster,
+        backdrop: updatedItem.coverImageUrl || prev.backdrop,
+        coverImageUrl: updatedItem.coverImageUrl || prev.coverImageUrl,
+        genre: ensureGenreArray(updatedItem.genre, prev.genre?.[0] || 'General'),
+        year: updatedItem.year || prev.year,
+        rating: updatedItem.rating !== undefined ? Number(updatedItem.rating) : prev.rating,
+        likesCount: nextLikesCount,
+        updatedAt: updatedItem.updatedAt || prev.updatedAt,
+        ...(updatedItem.seasons ? { seasons: updatedItem.seasons as any } : {}),
+        ...(updatedItem.episodes ? { episodes: updatedItem.episodes as any } : {})
+      };
+    });
+  }, []);
 
   const getEffectiveLikeUserId = useCallback((): string => {
-    const pioneer = resolveActivePioneerIdentity(currentUser);
-    return pioneer.isAuthenticated ? pioneer.userId : (currentUser?.id || 'usr_demo');
-  }, [currentUser]);
+    const cu = currentUserRef.current;
+    const pioneer = resolveActivePioneerIdentity(cu);
+    return pioneer.isAuthenticated ? pioneer.userId : (cu?.id || 'usr_demo');
+  }, []);
+
+  const deduplicateWatchlistItems = useCallback((items: WatchlistItem[]): WatchlistItem[] => {
+    const seen = new Set<string>();
+    const out: WatchlistItem[] = [];
+    for (const item of items) {
+      if (!item?.contentId || seen.has(item.contentId)) continue;
+      seen.add(item.contentId);
+      out.push(item);
+    }
+    return out;
+  }, []);
+
+  const getLatestEffectiveUser = useCallback((): User | null => {
+    const cu = currentUserRef.current;
+    if (cu && cu.id && cu.id !== 'usr_demo') {
+      return cu;
+    }
+    if (typeof window !== 'undefined') {
+      try {
+        const rawStored = localStorage.getItem('piflix_current_user');
+        if (rawStored) {
+          const parsed = JSON.parse(rawStored);
+          if (parsed && parsed.id && parsed.id !== 'usr_demo') {
+            return parsed;
+          }
+        }
+      } catch {
+        // ignore storage parse failure
+      }
+    }
+    return cu || null;
+  }, []);
+
+  const isStoredJwtValidForUser = useCallback((token: string | null, expectedUserId: string): boolean => {
+    if (!token || typeof token !== 'string') return false;
+    const parts = token.split('.');
+    if (parts.length !== 3) return false;
+    try {
+      const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+      const padded = b64 + '='.repeat((4 - (b64.length % 4)) % 4);
+      const payload = JSON.parse(atob(padded));
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (payload.exp && Number(payload.exp) <= nowSec + 30) return false;
+      const tokenUserId = String(payload.userId || payload.sub || '').trim();
+      if (!tokenUserId || (expectedUserId && tokenUserId !== expectedUserId)) return false;
+      return true;
+    } catch {
+      return false;
+    }
+  }, []);
+
+  const refreshPiSessionJwt = useCallback(async (): Promise<string | null> => {
+    if (typeof window === 'undefined') return null;
+    if (refreshPiJwtPromiseRef.current) {
+      return refreshPiJwtPromiseRef.current;
+    }
+
+    const promise = (async (): Promise<string | null> => {
+      try {
+        const rawPiToken = localStorage.getItem('piflix_pi_access_token');
+        const piAccessToken = rawPiToken && rawPiToken !== 'undefined' && rawPiToken !== 'null' ? rawPiToken.trim() : '';
+        if (!piAccessToken) return null;
+
+        const activeUser = getLatestEffectiveUser();
+        const pioneer = resolveActivePioneerIdentity(activeUser);
+        const resolvedUid =
+          activeUser?.piUserId ||
+          (typeof activeUser?.id === 'string' && activeUser.id.startsWith('usr_pi_')
+            ? activeUser.id.slice(7)
+            : undefined);
+
+        const res = await fetch(resolveApiUrl('/api/auth/pi'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${piAccessToken}`
+          },
+          body: JSON.stringify({
+            accessToken: piAccessToken,
+            userId: activeUser?.id && activeUser.id !== 'usr_demo' ? activeUser.id : undefined,
+            username: pioneer.isAuthenticated ? pioneer.username : (activeUser?.piUsername || activeUser?.username),
+            piUsername: pioneer.isAuthenticated ? pioneer.username : (activeUser?.piUsername || activeUser?.username),
+            uid: resolvedUid
+          })
+        });
+        if (!res.ok) return null;
+        const data = await res.json().catch(() => null);
+        if (data?.success && typeof data.token === 'string' && data.token.split('.').length === 3) {
+          localStorage.setItem('piflix_user_token', data.token);
+
+          if (data.user && data.user.id && data.user.id !== 'usr_demo') {
+            const preservedEmoji = activeUser?.profileEmoji || data.user.profileEmoji || '🐼';
+            const syncedUser: User = {
+              ...data.user,
+              isPiUser: true,
+              profileEmoji: preservedEmoji,
+              profileImage: data.user.profileImage || preservedEmoji
+            };
+            try {
+              localStorage.setItem('piflix_current_user', JSON.stringify(syncedUser));
+              const visibleName = getVisiblePiUsername(syncedUser);
+              if (visibleName && visibleName !== 'Pioneer' && !isUuidOrInternalId(visibleName)) {
+                localStorage.setItem('piflix_authenticated_pi_username', visibleName);
+              }
+            } catch {
+              // ignore storage write errors
+            }
+            activeWatchlistOwnerRef.current = syncedUser.id;
+            setCurrentUser(prev => {
+              if (
+                prev?.id === syncedUser.id &&
+                prev?.piUsername === syncedUser.piUsername &&
+                prev?.username === syncedUser.username &&
+                prev?.premiumStatus === syncedUser.premiumStatus
+              ) {
+                return prev;
+              }
+              return syncedUser;
+            });
+          }
+
+          return data.token;
+        }
+      } catch {
+        // ignore transient auth refresh error
+      } finally {
+        refreshPiJwtPromiseRef.current = null;
+      }
+      return null;
+    })();
+
+    refreshPiJwtPromiseRef.current = promise;
+    return promise;
+  }, [getLatestEffectiveUser]);
+
+  const resolveWatchlistSessionToken = useCallback(async (forceRefresh: boolean = false): Promise<string | null> => {
+    if (typeof window === 'undefined') return null;
+
+    const activeUser = getLatestEffectiveUser();
+    const isAdminSession = isAdmin || activeUser?.role === 'admin';
+    if (isAdminSession) {
+      if (auth.currentUser) {
+        try {
+          const freshAdminToken = await auth.currentUser.getIdToken(forceRefresh);
+          if (freshAdminToken) {
+            setAdminToken(freshAdminToken);
+            localStorage.setItem('piflix_admin_token', freshAdminToken);
+            return freshAdminToken;
+          }
+        } catch {
+          // fallback to cached admin token if available
+        }
+      }
+      const adm = adminToken || localStorage.getItem('piflix_admin_token');
+      if (adm && !forceRefresh) return adm;
+      if (adm) return adm;
+    }
+
+    const pioneer = resolveActivePioneerIdentity(activeUser);
+    const rawStoredUserToken = localStorage.getItem('piflix_user_token');
+    const storedUserToken = rawStoredUserToken && rawStoredUserToken !== 'undefined' && rawStoredUserToken !== 'null' ? rawStoredUserToken.trim() : null;
+    const rawPiAccessToken = localStorage.getItem('piflix_pi_access_token');
+    const piAccessToken = rawPiAccessToken && rawPiAccessToken !== 'undefined' && rawPiAccessToken !== 'null' ? rawPiAccessToken.trim() : '';
+    const hasPiIdentity =
+      pioneer.isAuthenticated ||
+      Boolean(
+        activeUser?.id &&
+        activeUser.id !== 'usr_demo' &&
+        !activeUser.id.toLowerCase().startsWith('usr_test') &&
+        (activeUser.isPiUser || activeUser.piUserId || activeUser.id.startsWith('usr_pi_'))
+      ) ||
+      Boolean(piAccessToken);
+
+    if (!hasPiIdentity) {
+      if (!forceRefresh && isStoredJwtValidForUser(storedUserToken, activeUser?.id && activeUser.id !== 'usr_demo' ? activeUser.id : '')) {
+        return storedUserToken;
+      }
+      return null;
+    }
+
+    const expectedUserId = pioneer.userId || (activeUser?.id && activeUser.id !== 'usr_demo' ? activeUser.id : '');
+    if (!forceRefresh && isStoredJwtValidForUser(storedUserToken, expectedUserId)) {
+      return storedUserToken;
+    }
+
+    if (piAccessToken) {
+      const refreshed = await refreshPiSessionJwt();
+      if (refreshed) return refreshed;
+      return piAccessToken;
+    }
+
+    if (isStoredJwtValidForUser(storedUserToken, '')) {
+      return storedUserToken;
+    }
+
+    return null;
+  }, [isAdmin, adminToken, getLatestEffectiveUser, isStoredJwtValidForUser, refreshPiSessionJwt]);
+
+  const fetchAuthenticatedWatchlist = useCallback(async (): Promise<WatchlistItem[]> => {
+    if (piAuthInFlightRef.current) {
+      try {
+        await piAuthInFlightRef.current;
+      } catch {
+        // continue with available stored session
+      }
+    }
+
+    const activeUser = getLatestEffectiveUser();
+    const pioneer = resolveActivePioneerIdentity(activeUser);
+    const ownerIdSnapshot = pioneer.isAuthenticated ? pioneer.userId : (activeUser?.id || '');
+    const startEpoch = watchlistSyncEpochRef.current;
+    const token = await resolveWatchlistSessionToken(false);
+    if (!token) {
+      if (activeWatchlistOwnerRef.current === ownerIdSnapshot && watchlistSyncEpochRef.current === startEpoch) {
+        setWatchlist([]);
+      }
+      return [];
+    }
+
+    setIsWatchlistLoading(true);
+    try {
+      const doFetch = (bearer: string) =>
+        fetch(resolveApiUrl(`/api/watchlist?_t=${Date.now()}`), {
+          headers: { Authorization: `Bearer ${bearer}` }
+        });
+
+      let res = await doFetch(token);
+      if (res.status === 401 || res.status === 403) {
+        const refreshedToken = await resolveWatchlistSessionToken(true);
+        if (refreshedToken && refreshedToken !== token) {
+          res = await doFetch(refreshedToken);
+        }
+        if ((res.status === 401 || res.status === 403) && !isAdmin && activeUser?.role !== 'admin') {
+          const rawFallbackPi = localStorage.getItem('piflix_pi_access_token');
+          const fallbackPiToken = rawFallbackPi && rawFallbackPi !== 'undefined' && rawFallbackPi !== 'null' ? rawFallbackPi.trim() : '';
+          if (fallbackPiToken && fallbackPiToken !== token && fallbackPiToken !== refreshedToken) {
+            res = await doFetch(fallbackPiToken);
+          }
+        }
+      }
+
+      if (!res.ok) {
+        return [];
+      }
+      const data = await res.json().catch(() => []);
+      if (!Array.isArray(data)) return [];
+      const deduped = deduplicateWatchlistItems(data);
+      if (watchlistSyncEpochRef.current === startEpoch && (activeWatchlistOwnerRef.current !== 'usr_demo' || isAdmin)) {
+        setWatchlist(deduped);
+      }
+      return deduped;
+    } finally {
+      setIsWatchlistLoading(false);
+    }
+  }, [getLatestEffectiveUser, isAdmin, resolveWatchlistSessionToken, deduplicateWatchlistItems]);
 
   const refreshContentLikes = useCallback(async (contentId?: string) => {
     try {
@@ -909,21 +1375,104 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [getEffectiveLikeUserId, applyLiveLikeCounts]);
 
+  // Lightweight catalog-only version check & revalidation for active PiNet / Pi Browser sessions
+  const refreshCatalogOnly = useCallback(async (forceFullSync = false): Promise<boolean> => {
+    if (catalogSyncInFlightRef.current) {
+      return catalogSyncInFlightRef.current;
+    }
+
+    const op = (async (): Promise<boolean> => {
+      try {
+        lastCatalogCheckAtRef.current = Date.now();
+        const versionInfo = await fetchReleaseVersion();
+
+        if (
+          !forceFullSync &&
+          versionInfo &&
+          latestServerSignatureRef.current &&
+          versionInfo.catalogSignature === latestServerSignatureRef.current
+        ) {
+          return false;
+        }
+
+        const timestamp = Date.now();
+        const deleted = getDeletedIds();
+        const [authoritativeDeletedIds, releaseRes] = await Promise.all([
+          fetchAuthoritativeDeletedIds().catch(() => []),
+          fetchActiveRelease()
+        ]);
+
+        if (Array.isArray(authoritativeDeletedIds) && authoritativeDeletedIds.length > 0) {
+          authoritativeDeletedIds.forEach(id => deleted.add(id));
+          try { localStorage.setItem('piflix_deleted_content_ids', JSON.stringify(Array.from(deleted))); } catch {}
+        }
+
+        if (releaseRes && releaseRes.releaseId && Array.isArray(releaseRes.movies)) {
+          try {
+            localStorage.removeItem('piflix_cached_movies');
+            localStorage.removeItem('piflix_cached_series');
+          } catch {}
+          applyPublishedRelease(releaseRes, { force: true });
+          if (versionInfo?.catalogSignature) {
+            latestServerSignatureRef.current = versionInfo.catalogSignature;
+          }
+          refreshContentLikes().catch(() => {});
+          return true;
+        }
+
+        const [moviesRes, seriesRes] = await Promise.all([
+          fetch(resolveApiUrl(`/api/movies?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => []),
+          fetch(resolveApiUrl(`/api/series?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => [])
+        ]);
+        if (Array.isArray(moviesRes)) {
+          const cleanMovies = sortNewestFirst(moviesRes.filter((m: Movie) => !deleted.has(m.id)).map((m: any) => ({
+            ...m,
+            likesCount: Object.prototype.hasOwnProperty.call(liveLikeCountsRef.current, m.id) ? liveLikeCountsRef.current[m.id] : (Number(m.likesCount) || 0),
+            genre: ensureGenreArray(m.genre, 'Action')
+          })));
+          setMovies(cleanMovies);
+          try { localStorage.setItem('piflix_cached_movies', JSON.stringify(cleanMovies)); } catch {}
+        }
+        if (Array.isArray(seriesRes)) {
+          const cleanSeries = sortNewestFirst(seriesRes.filter((s: TVSeries) => !deleted.has(s.id)).map((s: any) => ({
+            ...s,
+            likesCount: Object.prototype.hasOwnProperty.call(liveLikeCountsRef.current, s.id) ? liveLikeCountsRef.current[s.id] : (Number(s.likesCount) || 0),
+            genre: ensureGenreArray(s.genre, 'Drama')
+          })));
+          setSeriesList(cleanSeries);
+          try { localStorage.setItem('piflix_cached_series', JSON.stringify(cleanSeries)); } catch {}
+        }
+        if (versionInfo?.catalogSignature) {
+          latestServerSignatureRef.current = versionInfo.catalogSignature;
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        catalogSyncInFlightRef.current = null;
+      }
+    })();
+
+    catalogSyncInFlightRef.current = op;
+    return op;
+  }, [applyPublishedRelease, refreshContentLikes]);
+
   // Load initial content & settings from authoritative source with safe cache revalidation
   const refreshContent = async () => {
     try {
       const deleted = getDeletedIds();
       const timestamp = Date.now();
       const effectiveUserId = getEffectiveLikeUserId();
-      const [authoritativeDeletedIds, releaseRes, settingsRes, historyRes, watchlistRes, notifsRes, likesRes, likeCountsRes] = await Promise.all([
+      const [authoritativeDeletedIds, releaseRes, versionRes, settingsRes, historyRes, watchlistRes, notifsRes, likesRes, likeCountsRes] = await Promise.all([
         fetchAuthoritativeDeletedIds().catch(() => []),
         fetchActiveRelease(),
-        fetch(resolveApiUrl(`/api/settings?_t=${timestamp}`)).then(r => r.json()).catch(() => null),
-        fetch(resolveApiUrl(`/api/history?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/watchlist?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/notifications?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-        fetch(resolveApiUrl(`/api/likes/counts?_t=${timestamp}`)).then(r => r.json()).catch(() => null)
+        fetchReleaseVersion().catch(() => null),
+        fetch(resolveApiUrl(`/api/settings?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => null),
+        fetch(resolveApiUrl(`/api/history?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => []),
+        fetchAuthenticatedWatchlist().catch(() => []),
+        fetch(resolveApiUrl(`/api/notifications?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => []),
+        fetch(resolveApiUrl(`/api/likes/counts?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => null)
       ]);
 
       if (likeCountsRes?.success && likeCountsRes.counts && typeof likeCountsRes.counts === 'object') {
@@ -933,6 +1482,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (Array.isArray(authoritativeDeletedIds) && authoritativeDeletedIds.length > 0) {
         authoritativeDeletedIds.forEach(id => deleted.add(id));
         try { localStorage.setItem('piflix_deleted_content_ids', JSON.stringify(Array.from(deleted))); } catch {}
+      }
+
+      if (versionRes?.catalogSignature) {
+        latestServerSignatureRef.current = versionRes.catalogSignature;
       }
 
       // If authoritative release is available, adopt it directly as canonical source
@@ -951,7 +1504,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           } catch {}
         }
 
-        applyPublishedRelease(releaseRes);
+        applyPublishedRelease(releaseRes, { force: true });
 
         // Development diagnostic logging (Requirement Step 8)
         console.info('[PiFlix Catalog Sync]', {
@@ -966,8 +1519,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } else {
         // Fallback to /api/movies and /api/series if no release was packaged yet
         const [moviesRes, seriesRes] = await Promise.all([
-          fetch(resolveApiUrl(`/api/movies?_t=${timestamp}`)).then(r => r.json()).catch(() => []),
-          fetch(resolveApiUrl(`/api/series?_t=${timestamp}`)).then(r => r.json()).catch(() => [])
+          fetch(resolveApiUrl(`/api/movies?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => []),
+          fetch(resolveApiUrl(`/api/series?_t=${timestamp}`), { cache: 'no-store' }).then(r => r.json()).catch(() => [])
         ]);
         if (Array.isArray(moviesRes)) {
           const cleanMovies = sortNewestFirst(moviesRes.filter((m: Movie) => !deleted.has(m.id)).map((m: any) => ({
@@ -1000,7 +1553,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
       }
       if (Array.isArray(historyRes)) setWatchHistory(historyRes);
-      if (Array.isArray(watchlistRes)) setWatchlist(watchlistRes);
       if (Array.isArray(notifsRes)) setNotifications(notifsRes);
       if (Array.isArray(likesRes)) setLikedIds(likesRes);
     } catch (err) {
@@ -1012,21 +1564,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // When Admin publishes a new release snapshot, all connected clients (Web and Pi Browser)
   // immediately update to the canonical release snapshot without needing a manual reload!
   useEffect(() => {
-    const unsubscribe = subscribeToActiveRelease((remoteRelease) => {
-      if (remoteRelease && remoteRelease.releaseId) {
-        applyPublishedRelease(remoteRelease);
+    const unsubscribe = subscribeToActiveRelease(
+      (remoteRelease) => {
+        if (remoteRelease && remoteRelease.releaseId) {
+          applyPublishedRelease(remoteRelease);
+        }
+      },
+      () => {
+        refreshCatalogOnly(true);
       }
-    });
+    );
     return () => unsubscribe();
-  }, [applyPublishedRelease]);
+  }, [applyPublishedRelease, refreshCatalogOnly]);
 
   // Real-time Firestore sync: Any newly added or updated content syncs immediately!
   useEffect(() => {
-    const unsubscribe = subscribeToContent((items) => {
-      mergeContentItems(items);
-    }, false);
+    const unsubscribe = subscribeToContent(
+      (items) => {
+        mergeContentItems(items);
+      },
+      false,
+      () => {
+        refreshCatalogOnly(true);
+      }
+    );
     return () => unsubscribe();
-  }, []);
+  }, [mergeContentItems, refreshCatalogOnly]);
 
   // Real-time Firestore Likes sync: Multi-user live like counts across Movies & Series
   useEffect(() => {
@@ -1078,70 +1641,125 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   // Real-time Firestore deleted items registry sync: Instantly removes deleted titles across all app views
   useEffect(() => {
-    const unsubscribe = subscribeToDeletedItems((ids) => {
-      if (Array.isArray(ids) && ids.length > 0) {
-        const deletedSet = getDeletedIds();
-        let changed = false;
-        ids.forEach(id => {
-          if (!deletedSet.has(id)) {
-            deletedSet.add(id);
-            changed = true;
-          }
-        });
-        if (changed) {
-          try {
-            localStorage.setItem('piflix_deleted_content_ids', JSON.stringify(Array.from(deletedSet)));
-            const rawM = localStorage.getItem('piflix_cached_movies');
-            if (rawM) {
-              const parsedM = JSON.parse(rawM);
-              if (Array.isArray(parsedM)) {
-                localStorage.setItem('piflix_cached_movies', JSON.stringify(parsedM.filter((m: any) => !deletedSet.has(m.id))));
-              }
+    const unsubscribe = subscribeToDeletedItems(
+      (ids) => {
+        if (Array.isArray(ids) && ids.length > 0) {
+          const deletedSet = getDeletedIds();
+          let changed = false;
+          ids.forEach(id => {
+            if (!deletedSet.has(id)) {
+              deletedSet.add(id);
+              changed = true;
             }
-            const rawS = localStorage.getItem('piflix_cached_series');
-            if (rawS) {
-              const parsedS = JSON.parse(rawS);
-              if (Array.isArray(parsedS)) {
-                localStorage.setItem('piflix_cached_series', JSON.stringify(parsedS.filter((s: any) => !deletedSet.has(s.id))));
-              }
-            }
-            const rawRel = localStorage.getItem('piflix_active_release');
-            if (rawRel) {
-              const parsedRel = JSON.parse(rawRel);
-              if (parsedRel && Array.isArray(parsedRel.movies)) {
-                parsedRel.movies = parsedRel.movies.filter((m: any) => !deletedSet.has(m.id));
-                parsedRel.series = (parsedRel.series || []).filter((s: any) => !deletedSet.has(s.id));
-                parsedRel.counts = {
-                  ...parsedRel.counts,
-                  movies: parsedRel.movies.length,
-                  series: parsedRel.series.length
-                };
-                localStorage.setItem('piflix_active_release', JSON.stringify(parsedRel));
-              }
-            }
-          } catch {}
-          setMovies(prev => prev.filter(m => !deletedSet.has(m.id)));
-          setSeriesList(prev => prev.filter(s => !deletedSet.has(s.id)));
-          setCurrentRelease(prev => {
-            if (!prev) return null;
-            return {
-              ...prev,
-              movies: prev.movies.filter(m => !deletedSet.has(m.id)),
-              series: prev.series.filter(s => !deletedSet.has(s.id)),
-              counts: {
-                ...prev.counts,
-                movies: prev.movies.filter(m => !deletedSet.has(m.id)).length,
-                series: prev.series.filter(s => !deletedSet.has(s.id)).length
-              }
-            };
           });
-          setSelectedContent(prev => (prev && deletedSet.has(prev.id) ? null : prev));
-          setActivePlayingItem(prev => (prev && deletedSet.has(prev.content.id) ? null : prev));
+          if (changed) {
+            try {
+              localStorage.setItem('piflix_deleted_content_ids', JSON.stringify(Array.from(deletedSet)));
+              const rawM = localStorage.getItem('piflix_cached_movies');
+              if (rawM) {
+                const parsedM = JSON.parse(rawM);
+                if (Array.isArray(parsedM)) {
+                  localStorage.setItem('piflix_cached_movies', JSON.stringify(parsedM.filter((m: any) => !deletedSet.has(m.id))));
+                }
+              }
+              const rawS = localStorage.getItem('piflix_cached_series');
+              if (rawS) {
+                const parsedS = JSON.parse(rawS);
+                if (Array.isArray(parsedS)) {
+                  localStorage.setItem('piflix_cached_series', JSON.stringify(parsedS.filter((s: any) => !deletedSet.has(s.id))));
+                }
+              }
+              const rawRel = localStorage.getItem('piflix_active_release');
+              if (rawRel) {
+                const parsedRel = JSON.parse(rawRel);
+                if (parsedRel && Array.isArray(parsedRel.movies)) {
+                  parsedRel.movies = parsedRel.movies.filter((m: any) => !deletedSet.has(m.id));
+                  parsedRel.series = (parsedRel.series || []).filter((s: any) => !deletedSet.has(s.id));
+                  parsedRel.counts = {
+                    ...parsedRel.counts,
+                    movies: parsedRel.movies.length,
+                    series: parsedRel.series.length
+                  };
+                  localStorage.setItem('piflix_active_release', JSON.stringify(parsedRel));
+                }
+              }
+            } catch {}
+            setMovies(prev => prev.filter(m => !deletedSet.has(m.id)));
+            setSeriesList(prev => prev.filter(s => !deletedSet.has(s.id)));
+            setCurrentRelease(prev => {
+              if (!prev) return null;
+              return {
+                ...prev,
+                movies: prev.movies.filter(m => !deletedSet.has(m.id)),
+                series: prev.series.filter(s => !deletedSet.has(s.id)),
+                counts: {
+                  ...prev.counts,
+                  movies: prev.movies.filter(m => !deletedSet.has(m.id)).length,
+                  series: prev.series.filter(s => !deletedSet.has(s.id)).length
+                }
+              };
+            });
+            setSelectedContent(prev => (prev && deletedSet.has(prev.id) ? null : prev));
+            setActivePlayingItem(prev => (prev && deletedSet.has(prev.content.id) ? null : prev));
+          }
         }
+      },
+      () => {
+        refreshCatalogOnly(true);
       }
-    });
+    );
     return () => unsubscribe();
-  }, []);
+  }, [refreshCatalogOnly]);
+
+  // Foreground, WebView-resume, reconnect, and lightweight version polling for PiNet / Pi Browser
+  // Guarantees already-open Pi Browser / PiNet sessions stay synchronized when WebView sockets suspend or drop
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const triggerDebouncedVersionCheck = (forceFull = false) => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      const now = Date.now();
+      if (!forceFull && now - lastCatalogCheckAtRef.current < 1500) return;
+      refreshCatalogOnly(forceFull);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        triggerDebouncedVersionCheck(false);
+      }
+    };
+
+    const handleFocus = () => {
+      triggerDebouncedVersionCheck(false);
+    };
+
+    const handlePageShow = () => {
+      triggerDebouncedVersionCheck(false);
+    };
+
+    const handleOnline = () => {
+      triggerDebouncedVersionCheck(true);
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handlePageShow);
+    window.addEventListener('online', handleOnline);
+
+    const pollInterval = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        refreshCatalogOnly(false);
+      }
+    }, 12000);
+
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handlePageShow);
+      window.removeEventListener('online', handleOnline);
+      window.clearInterval(pollInterval);
+    };
+  }, [refreshCatalogOnly]);
 
   // Real-time Firestore Settings sync: Settings updates propagate in real time across the platform!
   useEffect(() => {
@@ -1233,6 +1851,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
       const data = await res.json();
       if (data.success && data.user) {
+        if (typeof data.token === 'string' && data.token.split('.').length === 3) {
+          localStorage.setItem('piflix_user_token', data.token);
+        }
         setCurrentUser(data.user);
         return true;
       }
@@ -1299,18 +1920,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       });
     }
 
+    // Clear previous user's private My List only when actually switching between different accounts
+    if (previousLoadedWatchlistUserRef.current && previousLoadedWatchlistUserRef.current !== currentUser.id) {
+      setWatchlist([]);
+    }
+    previousLoadedWatchlistUserRef.current = currentUser.id;
+
     const fetchUserData = async () => {
       try {
         const effectiveUserId = getEffectiveLikeUserId();
         const ts = Date.now();
-        const [histRes, watchRes, likesRes, likeCountsRes] = await Promise.all([
+        const [histRes, , likesRes, likeCountsRes] = await Promise.all([
           fetch(resolveApiUrl(`/api/history?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
-          fetch(resolveApiUrl(`/api/watchlist?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
+          fetchAuthenticatedWatchlist().catch(() => []),
           fetch(resolveApiUrl(`/api/likes?userId=${encodeURIComponent(effectiveUserId)}&_t=${ts}`)).then(r => r.json()).catch(() => []),
           fetch(resolveApiUrl(`/api/likes/counts?_t=${ts}`)).then(r => r.json()).catch(() => null)
         ]);
         if (Array.isArray(histRes)) setWatchHistory(histRes);
-        if (Array.isArray(watchRes)) setWatchlist(watchRes);
         if (Array.isArray(likesRes)) setLikedIds(likesRes);
         if (likeCountsRes?.success && likeCountsRes.counts && typeof likeCountsRes.counts === 'object') {
           applyLiveLikeCounts(likeCountsRes.counts, false);
@@ -1320,7 +1946,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
     fetchUserData();
-  }, [currentUser?.id, getEffectiveLikeUserId, applyLiveLikeCounts]);
+  }, [currentUser?.id, isAdmin, getEffectiveLikeUserId, applyLiveLikeCounts, fetchAuthenticatedWatchlist]);
 
   const updateProfileEmoji = async (newEmoji: string) => {
     if (!currentUser?.id) return;
@@ -1363,11 +1989,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const logout = () => {
+    watchlistSyncEpochRef.current += 1;
     localStorage.removeItem('piflix_pi_access_token');
     localStorage.removeItem('piflix_user_token');
     localStorage.removeItem('piflix_current_user');
     localStorage.removeItem('piflix_authenticated_pi_username');
     setWatchlist([]);
+    setWatchlistPendingIds({});
+    setWatchlistError(null);
     setWatchHistory([]);
     setLikedIds([]);
     setCurrentUser(defaultUsers[1]); // revert to demo user
@@ -1378,6 +2007,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const determinedType = type || ('seasonsCount' in content ? 'series' : 'movie');
     setSelectedContent(content);
     setSelectedContentType(determinedType);
+    const pioneer = resolveActivePioneerIdentity(currentUser);
+    if (pioneer.isAuthenticated || isAdmin) {
+      void fetchAuthenticatedWatchlist();
+    }
   };
 
   const closeDetails = () => {
@@ -1408,54 +2041,141 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       .catch(() => {});
   };
 
-  const toggleWatchlist = async (contentId: string, contentType: ContentType) => {
-    try {
-      const res = await fetch('/api/watchlist/toggle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: currentUser.id,
-          contentId,
-          contentType
-        })
-      });
-      const data = await res.json();
-      const inWatchlist = Boolean(data.inWatchlist);
+  const toggleWatchlist = async (contentId: string, contentType: ContentType): Promise<boolean> => {
+    const currentlyInList = watchlist.some(w => w.contentId === contentId);
+    if (!contentId || inFlightWatchlistToggleRef.current.has(contentId)) {
+      return currentlyInList;
+    }
 
-      if (inWatchlist) {
-        const movie = movies.find(m => m.id === contentId);
-        const series = seriesList.find(s => s.id === contentId);
-        setWatchlist(prev => [
-          {
-            id: 'wl-' + Date.now(),
-            userId: currentUser.id,
-            contentId,
-            contentType,
-            addedAt: new Date().toISOString(),
-            content: movie || series
-          } as any,
-          ...prev
-        ]);
-      } else {
-        setWatchlist(prev => prev.filter(w => w.contentId !== contentId));
+    inFlightWatchlistToggleRef.current.add(contentId);
+    setWatchlistPendingIds(prev => ({ ...prev, [contentId]: true }));
+    setWatchlistError(prev => (prev?.contentId === contentId ? null : prev));
+
+    try {
+      // Wait cleanly if initial Pi authentication on app load is still settling
+      if (piAuthInFlightRef.current) {
+        try {
+          await piAuthInFlightRef.current;
+        } catch {
+          // continue using stored session fallback
+        }
       }
-      return inWatchlist;
-    } catch (e) {
-      // local fallback
-      const exists = watchlist.some(w => w.contentId === contentId);
-      if (exists) {
-        setWatchlist(prev => prev.filter(w => w.contentId !== contentId));
-        return false;
-      } else {
-        setWatchlist(prev => [{
-          id: 'wl-' + Date.now(),
-          userId: currentUser.id,
+
+      const activeUser = getLatestEffectiveUser();
+      const token = await resolveWatchlistSessionToken(false);
+
+      if (!token) {
+        setWatchlistError({
           contentId,
-          contentType,
-          addedAt: new Date().toISOString()
-        }, ...prev]);
-        return true;
+          message: 'My List is saved per signed-in Pioneer account.',
+          canRetry: false
+        });
+        return currentlyInList;
       }
+
+      const resolvedPioneer = resolveActivePioneerIdentity(activeUser);
+      const ownerSnapshot =
+        activeWatchlistOwnerRef.current && activeWatchlistOwnerRef.current !== 'usr_demo'
+          ? activeWatchlistOwnerRef.current
+          : (resolvedPioneer.isAuthenticated ? resolvedPioneer.userId : (activeUser?.id || ''));
+
+      const sendToggle = (bearer: string) =>
+        fetch(resolveApiUrl('/api/watchlist/toggle'), {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${bearer}`
+          },
+          body: JSON.stringify({
+            contentId,
+            contentType
+          })
+        });
+
+      let res = await sendToggle(token);
+      if (res.status === 401 || res.status === 403) {
+        const refreshedToken = await resolveWatchlistSessionToken(true);
+        if (refreshedToken && refreshedToken !== token) {
+          res = await sendToggle(refreshedToken);
+        }
+        if ((res.status === 401 || res.status === 403) && !isAdmin && activeUser?.role !== 'admin') {
+          const rawFallbackPi = localStorage.getItem('piflix_pi_access_token');
+          const fallbackPiToken = rawFallbackPi && rawFallbackPi !== 'undefined' && rawFallbackPi !== 'null' ? rawFallbackPi.trim() : '';
+          if (fallbackPiToken && fallbackPiToken !== token && fallbackPiToken !== refreshedToken) {
+            res = await sendToggle(fallbackPiToken);
+          }
+        }
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.success) {
+        if (res.status === 404) {
+          setWatchlistError({
+            contentId,
+            message: 'This title is currently unavailable to add to My List.',
+            canRetry: false
+          });
+        } else if (res.status === 401 || res.status === 403) {
+          setWatchlistError({
+            contentId,
+            message: 'Unable to update My List right now. Please try again later.',
+            canRetry: false
+          });
+        } else {
+          setWatchlistError({
+            contentId,
+            message: 'Unable to save to My List right now. Please check your connection.',
+            canRetry: false
+          });
+        }
+        return currentlyInList;
+      }
+
+      const inWatchlist = Boolean(data.inWatchlist);
+      watchlistSyncEpochRef.current += 1;
+      setWatchlistError(null);
+
+      const confirmedOwner = data.item?.userId || ownerSnapshot;
+      if (confirmedOwner && confirmedOwner !== 'usr_demo') {
+        activeWatchlistOwnerRef.current = confirmedOwner;
+      }
+
+      if (activeWatchlistOwnerRef.current !== 'usr_demo' || isAdmin) {
+        if (Array.isArray(data.items)) {
+          setWatchlist(deduplicateWatchlistItems(data.items));
+        } else if (inWatchlist) {
+          const movie = movies.find(m => m.id === contentId);
+          const series = seriesList.find(s => s.id === contentId);
+          const confirmedItem: WatchlistItem & { content?: Movie | TVSeries } = {
+            id: data.item?.id || `wl-${Date.now()}`,
+            userId: confirmedOwner || ownerSnapshot,
+            contentId,
+            contentType: data.item?.contentType || contentType,
+            addedAt: data.item?.addedAt || new Date().toISOString(),
+            content: data.item?.content || movie || series
+          };
+          setWatchlist(prev => deduplicateWatchlistItems([confirmedItem, ...prev.filter(w => w.contentId !== contentId)]));
+        } else {
+          setWatchlist(prev => prev.filter(w => w.contentId !== contentId));
+        }
+      }
+
+      return inWatchlist;
+    } catch (e: any) {
+      console.warn('[My List] Failed to persist watchlist update; keeping true persisted state:', e);
+      setWatchlistError({
+        contentId,
+        message: 'Unable to save to My List right now. Please check your connection.',
+        canRetry: false
+      });
+      return currentlyInList;
+    } finally {
+      inFlightWatchlistToggleRef.current.delete(contentId);
+      setWatchlistPendingIds(prev => {
+        const next = { ...prev };
+        delete next[contentId];
+        return next;
+      });
     }
   };
 
@@ -1663,8 +2383,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         playVideo,
         closePlayer,
         watchlist,
+        isWatchlistLoading,
+        watchlistPendingIds,
+        watchlistError,
+        clearWatchlistError,
         watchHistory,
         toggleWatchlist,
+        refreshWatchlist: fetchAuthenticatedWatchlist,
         isInWatchlist,
         recordProgress,
         likedIds,

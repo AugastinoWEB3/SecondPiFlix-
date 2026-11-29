@@ -132,51 +132,65 @@ const MainAppContent: React.FC = () => {
     return isNaN(time) ? 0 : time;
   };
 
-  // Filter categories with newest and recently modified priority
-  const latestReleases = useMemo(() => {
-    return [...movies, ...seriesList].sort((a, b) => {
-      return getItemTimestamp(b) - getItemTimestamp(a);
-    });
+  const uniqueAllContent = useMemo(() => {
+    const map = new Map<string, Movie | TVSeries>();
+    for (const item of [...movies, ...seriesList]) {
+      if (item && item.id && !map.has(item.id)) {
+        map.set(item.id, item);
+      }
+    }
+    return Array.from(map.values());
   }, [movies, seriesList]);
 
-  const sortedMovies = useMemo(() => {
-    return [...movies].sort((a, b) => {
+  // Filter categories with newest and recently modified priority
+  const latestReleases = useMemo(() => {
+    return [...uniqueAllContent].sort((a, b) => {
       return getItemTimestamp(b) - getItemTimestamp(a);
     });
+  }, [uniqueAllContent]);
+
+  const sortedMovies = useMemo(() => {
+    const map = new Map<string, Movie>();
+    for (const m of movies) {
+      if (m && m.id && !map.has(m.id)) map.set(m.id, m);
+    }
+    return Array.from(map.values()).sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
   }, [movies]);
 
   const sortedSeries = useMemo(() => {
-    return [...seriesList].sort((a, b) => {
-      return getItemTimestamp(b) - getItemTimestamp(a);
-    });
+    const map = new Map<string, TVSeries>();
+    for (const s of seriesList) {
+      if (s && s.id && !map.has(s.id)) map.set(s.id, s);
+    }
+    return Array.from(map.values()).sort((a, b) => getItemTimestamp(b) - getItemTimestamp(a));
   }, [seriesList]);
 
   const trendingItems = useMemo(() => {
-    const direct = [...movies.filter(m => m.isTrending), ...seriesList.filter(s => s.isTrending)];
-    return direct.length > 0 ? direct : [...movies, ...seriesList].slice(0, 10);
-  }, [movies, seriesList]);
+    const direct = uniqueAllContent.filter(item => item.isTrending);
+    return direct.length > 0 ? direct : uniqueAllContent.slice(0, 10);
+  }, [uniqueAllContent]);
 
   const actionSciFi = useMemo(() => {
-    return movies.filter(m => {
+    return sortedMovies.filter(m => {
       const gList = Array.isArray(m.genre) ? m.genre : (typeof m.genre === 'string' ? (m.genre as string).split(',').map(s => s.trim()).filter(Boolean) : []);
       return gList.some(g => /action|sci-fi|cyberpunk|martial|kung fu|adventure|thriller/i.test(g));
     });
-  }, [movies]);
+  }, [sortedMovies]);
 
   const wildlifeNature = useMemo(() => {
-    return movies.filter(m => {
+    return sortedMovies.filter(m => {
       const gList = Array.isArray(m.genre) ? m.genre : (typeof m.genre === 'string' ? (m.genre as string).split(',').map(s => s.trim()).filter(Boolean) : []);
       return gList.some(g => /wildlife|nature|documentary|drama|crime/i.test(g));
     });
-  }, [movies]);
+  }, [sortedMovies]);
 
   const topRated = useMemo(() => {
-    return [...movies, ...seriesList].filter(item => (item.rating || 0) >= 8.0);
-  }, [movies, seriesList]);
+    return uniqueAllContent.filter(item => (item.rating || 0) >= 8.0);
+  }, [uniqueAllContent]);
 
   const premiumExclusives = useMemo(() => {
-    return [...movies, ...seriesList].filter(item => item.isPremium || item.accessType === 'premium');
-  }, [movies, seriesList]);
+    return uniqueAllContent.filter(item => item.isPremium || item.accessType === 'premium');
+  }, [uniqueAllContent]);
 
   // Continue watching
   const continueWatchingItems = watchHistory
@@ -402,8 +416,7 @@ const MainAppContent: React.FC = () => {
             </div>
 
             <div className="space-y-4">
-              {[...movies, ...seriesList]
-                .filter(item => Boolean(item && item.id))
+              {uniqueAllContent
                 .sort((a, b) => (b.viewsCount || 0) - (a.viewsCount || 0))
                 .slice(0, 10)
                 .map((item, idx) => (

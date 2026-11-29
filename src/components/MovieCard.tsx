@@ -1,5 +1,5 @@
 import React from 'react';
-import { Play, Plus, Check, Heart, Star, Sparkles } from 'lucide-react';
+import { Play, Plus, Check, Heart, Star, Sparkles, Loader2 } from 'lucide-react';
 import { Movie, TVSeries } from '../types';
 import { useApp } from '../context/AppContext';
 import { formatDuration } from '../lib/formatters';
@@ -10,7 +10,7 @@ interface MovieCardProps {
 }
 
 export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'poster' }) => {
-  const { openDetails, playVideo, toggleWatchlist, isInWatchlist, likedIds, likingContentIds, toggleLike, theme } = useApp();
+  const { openDetails, playVideo, toggleWatchlist, isInWatchlist, watchlistPendingIds, likedIds, likingContentIds, toggleLike, theme } = useApp();
 
   if (!content || !content.id) {
     return null;
@@ -18,6 +18,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'po
 
   const isSeries = Boolean('seasonsCount' in content || (content as any).type === 'series');
   const inList = content.id ? isInWatchlist(content.id) : false;
+  const isWatchlistPending = Boolean(content.id && watchlistPendingIds[content.id]);
   const isLiked = content.id ? (likedIds || []).includes(content.id) : false;
   const primaryGenre = Array.isArray(content.genre) 
     ? (content.genre[0] || 'Feature') 
@@ -89,14 +90,23 @@ export const MovieCard: React.FC<MovieCardProps> = ({ content, aspectRatio = 'po
           </button>
 
           <button
+            type="button"
             onClick={(e) => {
               e.stopPropagation();
               toggleWatchlist(content.id, isSeries ? 'series' : 'movie');
             }}
-            className="w-9 h-9 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-white flex items-center justify-center shadow transition hover:scale-105"
+            disabled={isWatchlistPending}
+            aria-busy={isWatchlistPending}
+            className="w-9 h-9 rounded-full bg-zinc-800/90 hover:bg-zinc-700 text-white flex items-center justify-center shadow transition hover:scale-105 disabled:opacity-75 disabled:cursor-wait"
             title={inList ? 'Remove from My List' : 'Add to My List'}
           >
-            {inList ? <Check className="w-4 h-4 text-emerald-400" /> : <Plus className="w-4 h-4" />}
+            {isWatchlistPending ? (
+              <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+            ) : inList ? (
+              <Check className="w-4 h-4 text-emerald-400" />
+            ) : (
+              <Plus className="w-4 h-4" />
+            )}
           </button>
 
           <button

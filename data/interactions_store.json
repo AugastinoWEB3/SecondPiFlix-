@@ -286,9 +286,97 @@
       "contentId": "m-1791922114251",
       "contentType": "movie",
       "likedAt": "2026-11-17T22:24:50.952Z"
+    },
+    {
+      "id": "lk-1795523469942-cp1oq",
+      "userId": "usr_demo",
+      "contentId": "m-1795267020780",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T12:31:09.942Z"
+    },
+    {
+      "id": "lk-1795337223578-q57yy",
+      "userId": "usr_pi_8a740113-39b7-44cb-b4cd-9fad9a1e232a",
+      "contentId": "m-1795267020780",
+      "contentType": "movie",
+      "likedAt": "2026-11-22T08:47:03.578Z"
+    },
+    {
+      "id": "lk-1795269240248-81f55",
+      "userId": "usr_pi_augastino",
+      "contentId": "m-1793437146592",
+      "contentType": "movie",
+      "likedAt": "2026-11-21T13:54:00.248Z"
+    },
+    {
+      "id": "lk-1795269219868-w7on8",
+      "userId": "usr_pi_augastino",
+      "contentId": "m-1794661198736",
+      "contentType": "movie",
+      "likedAt": "2026-11-21T13:53:39.868Z"
+    },
+    {
+      "id": "lk-1795524702660-16o0n",
+      "userId": "usr_pi_augastino",
+      "contentId": "m-1795017387083",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T12:51:42.660Z"
+    },
+    {
+      "id": "lk-1795524722361-y2kij",
+      "userId": "usr_pi_augastino",
+      "contentId": "s-1789324622815",
+      "contentType": "series",
+      "likedAt": "2026-11-24T12:52:02.361Z"
+    },
+    {
+      "id": "lk-1795528756224-rvr9p",
+      "userId": "usr_pi_augastino",
+      "contentId": "m-1795249821318",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T13:59:16.224Z"
+    },
+    {
+      "id": "lk-1795530434349-izb81",
+      "userId": "usr_demo",
+      "contentId": "m-1795249821318",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T14:27:14.349Z"
+    },
+    {
+      "id": "lk-1795539445603-tm9o2",
+      "userId": "usr_pi_b7538492-a09b-4d51-bdf9-cbc09afeac47",
+      "contentId": "m-1795249821318",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T16:57:25.603Z"
+    },
+    {
+      "id": "lk-1795559722936-ynj7p",
+      "userId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "contentId": "m-1795267020780",
+      "contentType": "movie",
+      "likedAt": "2026-11-24T22:35:22.936Z"
     }
   ],
   "reviews": [
+    {
+      "rating": 10,
+      "userImage": "🐼",
+      "username": "Augastino",
+      "serverCreatedAt": {
+        "type": "firestore/timestamp/1.0",
+        "seconds": 1795535279,
+        "nanoseconds": 735000000
+      },
+      "contentId": "m-1795267020780",
+      "review": "Nzuri",
+      "approved": true,
+      "profileEmoji": "🐼",
+      "userId": "usr_pi_augastino",
+      "id": "rev-1795535278413-bgw0t",
+      "createdAt": "2026-11-24T15:47:58.413Z",
+      "replies": []
+    },
     {
       "createdAt": "2026-11-18T05:40:59.142Z",
       "id": "rev-1794980459142-ajyug",
@@ -322,9 +410,9 @@
       "createdAt": "2026-11-12T13:16:54.352Z",
       "approved": true,
       "serverUpdatedAt": {
+        "type": "firestore/timestamp/1.0",
         "seconds": 1794489420,
-        "nanoseconds": 768000000,
-        "type": "firestore/timestamp/1.0"
+        "nanoseconds": 768000000
       },
       "updatedAt": "2026-11-15T21:16:08.346Z",
       "userId": "usr_pi_augastino",
@@ -335,14 +423,14 @@
       "username": "Augastino",
       "replies": [
         {
-          "profileEmoji": "😎",
-          "text": "Good",
-          "reviewId": "rev-1793956064678-okzxf",
-          "username": "Baldwinkinunda",
-          "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
-          "createdAt": "2026-11-19T08:22:18.799Z",
-          "id": "rep-1795076538799-ps2yb",
           "contentId": "m-1793901124112",
+          "createdAt": "2026-11-19T08:22:18.799Z",
+          "text": "Good",
+          "username": "Baldwinkinunda",
+          "id": "rep-1795076538799-ps2yb",
+          "profileEmoji": "😎",
+          "userId": "usr_pi_ba8f18c4-46c2-46b0-8351-49222756fb0a",
+          "reviewId": "rev-1793956064678-okzxf",
           "userImage": "😎"
         }
       ],
@@ -403,26 +491,26 @@
       "profileEmoji": "🐼",
       "replies": [
         {
-          "createdAt": "2026-11-06T07:47:20.427Z",
-          "reviewId": "rev-1793530002113-jgd6a",
+          "profileEmoji": "🐼",
+          "userImage": "🐼",
+          "text": "Season 1 imemaliza na chapter X Soon ikitoka season 2 tutaweka  mapema sana 🔥",
+          "id": "rep-1793951240427-glqjb",
           "username": "Augastino",
           "userId": "usr_pi_augastino",
-          "contentId": "s-1789324622815",
-          "id": "rep-1793951240427-glqjb",
-          "text": "Season 1 imemaliza na chapter X Soon ikitoka season 2 tutaweka  mapema sana 🔥",
-          "userImage": "🐼",
-          "profileEmoji": "🐼"
+          "reviewId": "rev-1793530002113-jgd6a",
+          "createdAt": "2026-11-06T07:47:20.427Z",
+          "contentId": "s-1789324622815"
         },
         {
+          "username": "Augastino",
+          "contentId": "s-1789324622815",
           "createdAt": "2026-11-06T07:47:49.516Z",
+          "text": "Karibu sana",
+          "reviewId": "rev-1793530002113-jgd6a",
           "userId": "usr_pi_augastino",
           "id": "rep-1793951269516-ttwfk",
-          "text": "Karibu sana",
-          "contentId": "s-1789324622815",
           "userImage": "🐼",
-          "profileEmoji": "🐼",
-          "reviewId": "rev-1793530002113-jgd6a",
-          "username": "Augastino"
+          "profileEmoji": "🐼"
         }
       ],
       "updatedAt": "2026-11-06T07:47:49.516Z",
@@ -552,15 +640,15 @@
       "userId": "usr_pi_38a3ce48-26f2-47e1-8372-e5967d6fab3c",
       "replies": [
         {
-          "userId": "usr_pi_augastino",
-          "createdAt": "2026-11-06T07:46:22.983Z",
           "profileEmoji": "🐼",
-          "userImage": "🐼",
-          "reviewId": "rev-1791471387286-ah2yt",
-          "id": "rep-1793951182983-peogo",
-          "contentId": "s-1789324622815",
           "text": "Pamoja sana kaka",
-          "username": "Augastino"
+          "userImage": "🐼",
+          "contentId": "s-1789324622815",
+          "createdAt": "2026-11-06T07:46:22.983Z",
+          "id": "rep-1793951182983-peogo",
+          "username": "Augastino",
+          "userId": "usr_pi_augastino",
+          "reviewId": "rev-1791471387286-ah2yt"
         }
       ],
       "updatedAt": "2026-11-06T07:46:22.984Z",

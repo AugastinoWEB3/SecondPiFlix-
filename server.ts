@@ -12,7 +12,7 @@ import { execFile } from 'child_process';
 import util from 'util';
 import { createServer as createViteServer } from 'vite';
 import { initialSettings, defaultUsers, sampleMovies, sampleSeries, sampleSeasons, sampleEpisodes, sampleAds } from './src/data/mockData';
-import { Movie, TVSeries, Season, Episode, User, WatchHistoryItem, WatchlistItem, LikedItem, ContentRatingReview, ReviewReply, Subscription, PaymentRecord, AppSettings, AppNotification, ContentItem, VisitorRecord, PublishedRelease } from './src/types';
+import { Movie, TVSeries, Season, Episode, User, WatchHistoryItem, WatchlistItem, LikedItem, ContentRatingReview, ReviewReply, Subscription, PaymentRecord, AppSettings, AppNotification, ContentItem, ContentType, VisitorRecord, PublishedRelease } from './src/types';
 import { sortReviewsNewestFirst } from './src/lib/reviews';
 import { getEmailStatus, getAllMessages, syncMailbox, sendReply, setMessageReadStatus } from './server/supportEmail';
 import { registerNewsModule } from './server/newsModule';
@@ -59,7 +59,7 @@ async function detectMediaDuration(filePathOrUrl: string): Promise<{ durationSec
 }
 
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -68,7 +68,7 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use((req, res, next) => {
   res.header('Access-Control-Allow-Origin', '*');
   res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-  res.header('Access-Control-Allow-Headers', '*');
+  res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, Authorization, Cache-Control, Pragma, Expires, x-admin-request');
   res.header('Access-Control-Max-Age', '86400');
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
@@ -684,6 +684,248 @@ const PUBLISHED_RELEASE_STORE_FILE = path.join(DATA_DIR, 'published_release_stor
 
 // Persistent stores for the server lifecycle
 const INTERACTIONS_STORE_FILE = path.join(DATA_DIR, 'interactions_store.json');
+const SESSION_SECRET_FILE = path.join(DATA_DIR, '.piflix_session_secret');
+
+function getOrInitServerSessionSecret(): string {
+  const envSecret = (process.env.PIFLIX_SESSION_SECRET || process.env.JWT_SECRET || '').trim();
+  if (envSecret && envSecret !== 'piflix_jwt_super_secret') {
+    return envSecret;
+  }
+  try {
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      const existing = fs.readFileSync(SESSION_SECRET_FILE, 'utf-8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    const generated = crypto.randomBytes(48).toString('hex');
+    fs.writeFileSync(SESSION_SECRET_FILE, generated, { encoding: 'utf-8', mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(48).toString('hex');
+  }
+}
+
+function getDeterministicUserSessionJwtSecret(): string {
+  const explicitSecret = (
+    process.env.PIFLIX_SESSION_SECRET ||
+    (process.env.JWT_SECRET && process.env.JWT_SECRET !== 'piflix_jwt_super_secret' ? process.env.JWT_SECRET : '')
+  ).trim();
+  if (explicitSecret.length >= 16) {
+    return crypto.createHmac('sha256', explicitSecret).update('piflix-user-session-jwt-v2').digest('hex');
+  }
+  const stableDeploymentSeed = [
+    firebaseConfig.projectId || '',
+    firebaseConfig.firestoreDatabaseId || '',
+    firebaseConfig.apiKey || '',
+    process.env.PI_SERVER_API_KEY || ''
+  ].join('|');
+  if (stableDeploymentSeed.replace(/\|/g, '').length > 0) {
+    return crypto.createHmac('sha256', stableDeploymentSeed).update('piflix-user-session-jwt-v2').digest('hex');
+  }
+  return crypto.createHmac('sha256', SERVER_SESSION_SECRET).update('piflix-user-session-jwt-v1').digest('hex');
+}
+
+const SERVER_SESSION_SECRET = getOrInitServerSessionSecret();
+const USER_SESSION_JWT_SECRET = getDeterministicUserSessionJwtSecret();
+const LEGACY_USER_SESSION_JWT_SECRET = crypto.createHmac('sha256', SERVER_SESSION_SECRET).update('piflix-user-session-jwt-v1').digest('hex');
+
+function getDeterministicWatchlistBucketSecret(): string {
+  const explicitSecret = (
+    process.env.WATCHLIST_BUCKET_SECRET ||
+    process.env.PIFLIX_SESSION_SECRET ||
+    (process.env.JWT_SECRET && process.env.JWT_SECRET !== 'piflix_jwt_super_secret' ? process.env.JWT_SECRET : '')
+  ).trim();
+  if (explicitSecret.length >= 16) {
+    return crypto.createHmac('sha256', explicitSecret).update('piflix-watchlist-bucket-v2').digest('hex');
+  }
+  const stableDeploymentSeed = [
+    firebaseConfig.projectId || '',
+    firebaseConfig.firestoreDatabaseId || '',
+    firebaseConfig.apiKey || '',
+    process.env.PI_SERVER_API_KEY || ''
+  ].join('|');
+  if (stableDeploymentSeed.replace(/\|/g, '').length > 0) {
+    return crypto.createHmac('sha256', stableDeploymentSeed).update('piflix-watchlist-bucket-v2').digest('hex');
+  }
+  return crypto.createHmac('sha256', SERVER_SESSION_SECRET).update('piflix-watchlist-bucket-v1').digest('hex');
+}
+
+const WATCHLIST_BUCKET_SECRET = getDeterministicWatchlistBucketSecret();
+const LEGACY_WATCHLIST_BUCKET_SECRET = crypto.createHmac('sha256', SERVER_SESSION_SECRET).update('piflix-watchlist-bucket-v1').digest('hex');
+
+function isDisallowedWatchlistUserId(uid?: string | null): boolean {
+  if (!uid || typeof uid !== 'string') return true;
+  const clean = uid.trim().toLowerCase();
+  return !clean || clean === 'usr_demo' || clean === 'usr_test' || clean === 'usr_pioneer_tester' || clean.startsWith('usr_test');
+}
+
+function generateUserSessionJwt(user: {
+  id: string;
+  piUserId?: string;
+  piUsername?: string;
+  username?: string;
+  role?: string;
+}): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({
+    iss: 'piflix-session',
+    sub: user.id,
+    userId: user.id,
+    piUserId: user.piUserId || undefined,
+    piUsername: user.piUsername || undefined,
+    username: user.username || undefined,
+    role: user.role === 'admin' ? 'admin' : 'user',
+    typ: 'pi_session',
+    iat: now,
+    exp: now + (86400 * 30)
+  })).toString('base64url');
+  const signature = crypto.createHmac('sha256', USER_SESSION_JWT_SECRET).update(`${header}.${payload}`).digest('base64url');
+  return `${header}.${payload}.${signature}`;
+}
+
+function verifyUserSessionJwt(token: string): {
+  userId: string;
+  piUserId?: string;
+  piUsername?: string;
+  username?: string;
+  role: 'user' | 'admin';
+} | null {
+  try {
+    if (!token || typeof token !== 'string') return null;
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const sigBuf = Buffer.from(parts[2]);
+    const matchesPrimary = (() => {
+      const expectedSig = crypto.createHmac('sha256', USER_SESSION_JWT_SECRET).update(`${parts[0]}.${parts[1]}`).digest('base64url');
+      const expBuf = Buffer.from(expectedSig);
+      return sigBuf.length === expBuf.length && crypto.timingSafeEqual(sigBuf, expBuf);
+    })();
+    const matchesLegacy = !matchesPrimary && (() => {
+      const legacySig = crypto.createHmac('sha256', LEGACY_USER_SESSION_JWT_SECRET).update(`${parts[0]}.${parts[1]}`).digest('base64url');
+      const legBuf = Buffer.from(legacySig);
+      return sigBuf.length === legBuf.length && crypto.timingSafeEqual(sigBuf, legBuf);
+    })();
+    if (!matchesPrimary && !matchesLegacy) {
+      return null;
+    }
+    const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8'));
+    const nowSec = Math.floor(Date.now() / 1000);
+    if (payload.typ !== 'pi_session' || (payload.exp && payload.exp < nowSec)) {
+      return null;
+    }
+    const userId = String(payload.userId || payload.sub || '').trim();
+    if (isDisallowedWatchlistUserId(userId)) {
+      return null;
+    }
+    return {
+      userId,
+      piUserId: payload.piUserId ? String(payload.piUserId) : undefined,
+      piUsername: payload.piUsername ? String(payload.piUsername) : undefined,
+      username: payload.username ? String(payload.username) : undefined,
+      role: payload.role === 'admin' ? 'admin' : 'user'
+    };
+  } catch {
+    return null;
+  }
+}
+
+interface VerifiedWatchlistSession {
+  userId: string;
+  piUserId?: string;
+  piUsername?: string;
+  isAdmin: boolean;
+}
+
+async function verifyAuthenticatedWatchlistSession(req: Request): Promise<VerifiedWatchlistSession | null> {
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader ? authHeader.replace(/^Bearer\s+/i, '').trim() : '';
+
+  if (bearerToken) {
+    // 1. Verify HMAC-signed Pi / Pioneer session JWT
+    const jwtUser = verifyUserSessionJwt(bearerToken);
+    if (jwtUser) {
+      return {
+        userId: jwtUser.userId,
+        piUserId: jwtUser.piUserId,
+        piUsername: jwtUser.piUsername,
+        isAdmin: jwtUser.role === 'admin'
+      };
+    }
+
+    // 2. Verify Firebase Admin ID token (never honors spoofable X-Admin-Request header)
+    const adminUser = await verifyFirebaseToken(bearerToken);
+    if (adminUser) {
+      return {
+        userId: adminUser.uid,
+        piUsername: adminUser.email,
+        isAdmin: true
+      };
+    }
+
+    // 3. Fallback: Live Pi Network OAuth accessToken verification against minepi.com/v2/me
+    const isInternalPiSessionJwt = (() => {
+      if (bearerToken.startsWith('jwt_')) return true;
+      const parts = bearerToken.split('.');
+      if (parts.length !== 3) return false;
+      try {
+        const payload = JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf-8'));
+        return payload?.iss === 'piflix-session' || payload?.typ === 'pi_session';
+      } catch {
+        return false;
+      }
+    })();
+
+    if (!isInternalPiSessionJwt) {
+      try {
+        const piApiResponse = await fetch('https://api.minepi.com/v2/me', {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${bearerToken}`,
+            Accept: 'application/json'
+          }
+        });
+        if (piApiResponse.ok) {
+          const piUserData: any = await piApiResponse.json().catch(() => null);
+          const piUid = String(piUserData?.uid || '').trim();
+          const piUsername = typeof piUserData?.username === 'string' ? piUserData.username.trim() : '';
+          if (piUid) {
+            const matchedUser = users.find(u =>
+              !isDisallowedWatchlistUserId(u.id) &&
+              u.role !== 'admin' && (
+                u.piUserId === piUid ||
+                u.id === `usr_pi_${piUid}` ||
+                (piUsername && typeof u.piUsername === 'string' && u.piUsername.toLowerCase() === piUsername.toLowerCase())
+              )
+            );
+            const canonicalUserId = matchedUser?.id || `usr_pi_${piUid}`;
+            if (!isDisallowedWatchlistUserId(canonicalUserId)) {
+              return {
+                userId: canonicalUserId,
+                piUserId: piUid,
+                piUsername: piUsername || matchedUser?.piUsername,
+                isAdmin: false
+              };
+            }
+          }
+        }
+      } catch {
+        // Ignore network errors and reject below
+      }
+    }
+  }
+
+  return null;
+}
+
+function isRequestedUserAuthorized(session: VerifiedWatchlistSession, requestedUserId?: string): boolean {
+  if (!requestedUserId) return true;
+  const reqId = String(requestedUserId).trim();
+  if (!reqId) return true;
+  if (session.isAdmin) return true;
+  if (reqId === session.userId) return true;
+  if (session.piUserId && reqId === `usr_pi_${session.piUserId}`) return true;
+  return false;
+}
 
 let appSettings: AppSettings = { ...initialSettings };
 let activeRelease: PublishedRelease | null = null;
@@ -746,6 +988,32 @@ let watchlist: WatchlistItem[] = [
   { id: 'wl-2', userId: 'usr_demo', contentId: 's-nairobi-dynasty', contentType: 'series', addedAt: new Date().toISOString() }
 ];
 
+function deduplicateWatchlist() {
+  const unique = new Map<string, WatchlistItem>();
+  for (const item of watchlist) {
+    if (!item || !item.userId || !item.contentId) continue;
+    const uid = String(item.userId).trim();
+    const cid = String(item.contentId).trim();
+    if (!uid || !cid) continue;
+    if (uid === 'usr_test' || uid === 'usr_pioneer_tester') continue;
+    const key = `${uid}::${cid}`;
+    if (!unique.has(key)) {
+      const normalized: any = {
+        id: String(item.id || `wl_${uid}_${cid}`).slice(0, 128),
+        userId: uid,
+        contentId: cid,
+        contentType: item.contentType === 'series' || cid.startsWith('s-') ? 'series' : 'movie',
+        addedAt: item.addedAt || new Date().toISOString()
+      };
+      if ((item as any).content && typeof (item as any).content === 'object') {
+        normalized.content = (item as any).content;
+      }
+      unique.set(key, normalized);
+    }
+  }
+  watchlist = Array.from(unique.values());
+}
+
 let likedItems: LikedItem[] = [];
 
 function deduplicateLikedItems() {
@@ -807,11 +1075,12 @@ function loadInteractionsStore() {
       }
       if (Array.isArray(data.watchlist)) {
         watchlist = data.watchlist;
+        deduplicateWatchlist();
       }
       if (Array.isArray(data.watchHistory)) {
         watchHistory = data.watchHistory;
       }
-      console.info(`[InteractionsStore] Loaded ${likedItems.length} likes and ${reviews.length} authentic Pioneer reviews.`);
+      console.info(`[InteractionsStore] Loaded ${likedItems.length} likes, ${watchlist.length} watchlist items, and ${reviews.length} authentic Pioneer reviews.`);
       return;
     }
   } catch (err) {
@@ -822,6 +1091,7 @@ function loadInteractionsStore() {
 
 function saveInteractionsStore() {
   try {
+    deduplicateWatchlist();
     fs.writeFileSync(INTERACTIONS_STORE_FILE, JSON.stringify({
       likedItems,
       reviews,
@@ -1356,11 +1626,13 @@ function evaluateUserSubscription(user: User, serverNow = new Date()): {
   }
 
   // Find all subscriptions associated with this user across all possible identifiers
+  const userUsernameLower = typeof user.username === 'string' ? user.username.toLowerCase() : '';
+  const userPiUsernameLower = typeof user.piUsername === 'string' ? user.piUsername.toLowerCase() : '';
   const matchingSubs = subscriptions.filter(s => {
     if (s.userId && s.userId === user.id) return true;
-    if (user.piUsername && s.piUsername && s.piUsername.toLowerCase() === user.piUsername.toLowerCase()) return true;
+    if (userPiUsernameLower && typeof s.piUsername === 'string' && s.piUsername.toLowerCase() === userPiUsernameLower) return true;
     if (user.piUserId && s.piUserId && s.piUserId === user.piUserId) return true;
-    if (s.userId && s.userId.toLowerCase() === user.username.toLowerCase()) return true;
+    if (userUsernameLower && typeof s.userId === 'string' && s.userId.toLowerCase() === userUsernameLower) return true;
     if (user.piUsername && s.userId === user.piUsername) return true;
     if (user.piUserId && s.userId === `usr_pi_${user.piUserId}`) return true;
     return false;
@@ -1737,6 +2009,294 @@ async function syncLikeToFirestore(like: LikedItem, deleted = false) {
   } catch (err) {
     console.warn(`Firestore like sync notice for ${like.contentId}:`, err);
   }
+}
+
+const watchlistBucketSyncedAt = new Map<string, string>();
+const userWatchlistMutexQueues = new Map<string, Promise<any>>();
+const inFlightWatchlistToggleOps = new Map<string, Promise<any>>();
+
+function getWatchlistBucketId(userId: string): string {
+  return crypto.createHmac('sha256', WATCHLIST_BUCKET_SECRET).update(String(userId).trim()).digest('hex');
+}
+
+function getLegacyWatchlistBucketId(userId: string): string {
+  return crypto.createHmac('sha256', LEGACY_WATCHLIST_BUCKET_SECRET).update(String(userId).trim()).digest('hex');
+}
+
+function sanitizeWatchlistValueForFirestore(val: any): any {
+  if (val === undefined || typeof val === 'function' || typeof val === 'symbol') return undefined;
+  if (val === null) return null;
+  if (Array.isArray(val)) {
+    return val.map(sanitizeWatchlistValueForFirestore).filter(v => v !== undefined);
+  }
+  if (typeof val === 'object') {
+    const out: Record<string, any> = {};
+    for (const [k, v] of Object.entries(val)) {
+      const clean = sanitizeWatchlistValueForFirestore(v);
+      if (clean !== undefined) {
+        out[k] = clean;
+      }
+    }
+    return out;
+  }
+  return val;
+}
+
+function safeCompactMediaUrl(raw?: any): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  // Avoid storing oversized inline base64 images inside the aggregated watchlist bucket doc (1MB Firestore doc limit)
+  if (trimmed.startsWith('data:') && trimmed.length > 4096) return '';
+  return trimmed.slice(0, 2048);
+}
+
+function findCatalogContentById(contentId: string): { item: Movie | TVSeries; contentType: ContentType } | null {
+  if (!contentId || deletedContentIds.has(contentId)) return null;
+  const movie =
+    movies.find(m => m.id === contentId) ||
+    activeRelease?.movies?.find(m => m.id === contentId) ||
+    sampleMovies.find(m => m.id === contentId);
+  if (movie) return { item: movie, contentType: 'movie' };
+  const series =
+    seriesList.find(s => s.id === contentId) ||
+    activeRelease?.series?.find(s => s.id === contentId) ||
+    sampleSeries.find(s => s.id === contentId);
+  if (series) return { item: series, contentType: 'series' };
+  return null;
+}
+
+async function findCatalogContentByIdAsync(contentId: string): Promise<{ item: Movie | TVSeries; contentType: ContentType } | null> {
+  const localFound = findCatalogContentById(contentId);
+  if (localFound) return localFound;
+  if (!contentId || deletedContentIds.has(contentId) || !firestoreDb) return null;
+
+  try {
+    const docSnap = await firestoreGetDoc(firestoreDoc(firestoreDb, 'content', contentId));
+    if (docSnap.exists()) {
+      const parsed = parseFirestoreDocToContent(contentId, docSnap.data());
+      if (parsed.movie) {
+        catalogMoviesMap.set(contentId, parsed.movie);
+        rebuildCatalogFromMaps();
+        return { item: parsed.movie, contentType: 'movie' };
+      }
+      if (parsed.series) {
+        catalogSeriesMap.set(contentId, parsed.series);
+        rebuildCatalogFromMaps();
+        return { item: parsed.series, contentType: 'series' };
+      }
+    }
+  } catch (err) {
+    console.warn(`[Watchlist Catalog Fallback Notice] content/${contentId}:`, err);
+  }
+
+  try {
+    const relSnap = await firestoreGetDoc(firestoreDoc(firestoreDb, 'releases', 'current'));
+    if (relSnap.exists()) {
+      const rel = relSnap.data() as PublishedRelease;
+      const relMovie = rel?.movies?.find(m => m.id === contentId);
+      if (relMovie) return { item: relMovie, contentType: 'movie' };
+      const relSeries = rel?.series?.find(s => s.id === contentId);
+      if (relSeries) return { item: relSeries, contentType: 'series' };
+    }
+  } catch {
+    // ignore release lookup notice
+  }
+
+  return null;
+}
+
+function buildCompactWatchlistContentSnapshot(item: any, contentType: ContentType): Record<string, any> {
+  const isSeries = contentType === 'series' || 'seasonsCount' in item;
+  const genreArr = Array.isArray(item.genre)
+    ? item.genre.filter(Boolean).slice(0, 8)
+    : (item.genre ? String(item.genre).split(',').map((s: string) => s.trim()).filter(Boolean).slice(0, 8) : [isSeries ? 'Drama' : 'Action']);
+  return sanitizeWatchlistValueForFirestore({
+    id: String(item.id),
+    title: String(item.title || 'Untitled').slice(0, 300),
+    description: String(item.description || '').slice(0, 500),
+    poster: safeCompactMediaUrl(item.poster || item.coverImageUrl),
+    backdrop: safeCompactMediaUrl(item.backdrop || item.coverImageUrl || item.poster),
+    coverImageUrl: safeCompactMediaUrl(item.coverImageUrl || item.poster),
+    videoUrl: isSeries ? '' : safeCompactMediaUrl(item.videoUrl),
+    trailerUrl: safeCompactMediaUrl(item.trailerUrl),
+    year: Number(item.year) || new Date().getFullYear(),
+    duration: isSeries ? undefined : (Number(item.duration) || 90),
+    genre: genreArr,
+    language: String(item.language || 'English'),
+    country: String(item.country || 'International'),
+    director: String(item.director || 'Creator'),
+    cast: Array.isArray(item.cast) ? item.cast.slice(0, 12) : [],
+    rating: Number(item.rating) || 8.0,
+    ageClassification: String(item.ageClassification || 'PG-13'),
+    isPremium: Boolean(item.isPremium || item.accessType === 'premium'),
+    accessType: item.accessType || (item.isPremium ? 'premium' : 'free'),
+    isFeatured: Boolean(item.isFeatured),
+    isTrending: item.isTrending !== undefined ? Boolean(item.isTrending) : true,
+    isPublished: item.isPublished !== false && item.published !== false,
+    published: item.published !== false && item.isPublished !== false,
+    qualityBadge: item.qualityBadge || item.quality || 'HD',
+    viewsCount: Number(item.viewsCount) || 0,
+    likesCount: Number(item.likesCount) || 0,
+    seasonsCount: isSeries ? Math.max(1, Number(item.seasonsCount) || (Array.isArray(item.seasons) ? item.seasons.length : 1)) : undefined,
+    createdAt: String(item.createdAt || new Date().toISOString()),
+    updatedAt: String(item.updatedAt || new Date().toISOString())
+  });
+}
+
+function getEnrichedWatchlistForUser(userId: string) {
+  deduplicateWatchlist();
+  const userItems = watchlist
+    .filter(w => w.userId === userId && !deletedContentIds.has(w.contentId))
+    .sort((a, b) => new Date(b.addedAt || 0).getTime() - new Date(a.addedAt || 0).getTime());
+
+  return userItems
+    .map(w => {
+      const found = findCatalogContentById(w.contentId);
+      const savedSnapshot = (w as any).content && typeof (w as any).content === 'object' ? (w as any).content : null;
+      const content = found?.item || savedSnapshot;
+      if (!content) return null;
+      return {
+        id: w.id,
+        userId: w.userId,
+        contentId: w.contentId,
+        contentType: found?.contentType || w.contentType || ('seasonsCount' in content ? 'series' : 'movie'),
+        addedAt: w.addedAt,
+        content
+      };
+    })
+    .filter(Boolean);
+}
+
+async function syncUserWatchlistToFirestore(userId: string): Promise<void> {
+  if (isDisallowedWatchlistUserId(userId)) {
+    throw new Error('Authenticated user identity is required to persist My List.');
+  }
+  if (!firestoreDb) {
+    throw new Error('Cloud Firestore database is not initialized.');
+  }
+
+  deduplicateWatchlist();
+  const bucketId = getWatchlistBucketId(userId);
+  const nowIso = new Date().toISOString();
+
+  const itemsForUser = watchlist
+    .filter(w => w.userId === userId && !deletedContentIds.has(w.contentId))
+    .slice(0, 500)
+    .map(w => {
+      const found = findCatalogContentById(w.contentId);
+      const existingSnapshot = (w as any).content && typeof (w as any).content === 'object' ? (w as any).content : null;
+      const resolvedType: ContentType = found?.contentType || (w.contentType === 'series' ? 'series' : 'movie');
+      const snapshot = found?.item
+        ? buildCompactWatchlistContentSnapshot(found.item, resolvedType)
+        : (existingSnapshot ? buildCompactWatchlistContentSnapshot(existingSnapshot, resolvedType) : undefined);
+
+      return sanitizeWatchlistValueForFirestore({
+        id: String(w.id || `wl-${Date.now()}`).slice(0, 128),
+        userId: String(userId).trim().slice(0, 128),
+        contentId: String(w.contentId).trim().slice(0, 128),
+        contentType: resolvedType,
+        addedAt: String(w.addedAt || nowIso).slice(0, 100),
+        ...(snapshot ? { content: snapshot } : {})
+      });
+    });
+
+  const payload = {
+    id: bucketId,
+    userId: String(userId).trim().slice(0, 128),
+    items: itemsForUser,
+    updatedAt: nowIso
+  };
+
+  await firestoreSetDoc(firestoreDoc(firestoreDb, 'watchlist', bucketId), payload);
+  watchlistBucketSyncedAt.set(userId, nowIso);
+}
+
+async function hydrateUserWatchlistFromFirestore(userId: string): Promise<void> {
+  if (!firestoreDb || isDisallowedWatchlistUserId(userId)) return;
+  try {
+    const bucketId = getWatchlistBucketId(userId);
+    let snap = await firestoreGetDoc(firestoreDoc(firestoreDb, 'watchlist', bucketId));
+    let migratedFromLegacy = false;
+
+    if (!snap.exists()) {
+      const legacyBucketId = getLegacyWatchlistBucketId(userId);
+      if (legacyBucketId !== bucketId) {
+        const legacySnap = await firestoreGetDoc(firestoreDoc(firestoreDb, 'watchlist', legacyBucketId));
+        if (legacySnap.exists()) {
+          snap = legacySnap;
+          migratedFromLegacy = true;
+        }
+      }
+    }
+
+    if (snap.exists()) {
+      const data = snap.data() as { userId?: string; items?: any[]; updatedAt?: string };
+      if (data && data.userId === userId && Array.isArray(data.items)) {
+        const remoteUpdatedAt = String(data.updatedAt || '');
+        const lastKnownSync = watchlistBucketSyncedAt.get(userId) || '';
+        const localUserItems = watchlist.filter(w => w.userId === userId);
+
+        const remoteTime = new Date(remoteUpdatedAt || 0).getTime();
+        const localSyncTime = new Date(lastKnownSync || 0).getTime();
+
+        // Adopt Firestore items if Firestore is newer than our last confirmed local sync OR local has no items for this user
+        if (localUserItems.length === 0 || remoteTime > localSyncTime) {
+          const cleanRemoteItems: WatchlistItem[] = [];
+          const seenContentIds = new Set<string>();
+          for (const raw of data.items) {
+            if (!raw || !raw.contentId) continue;
+            const cid = String(raw.contentId).trim();
+            if (!cid || seenContentIds.has(cid)) continue;
+            seenContentIds.add(cid);
+            const itemObj: any = {
+              id: String(raw.id || `wl_${userId}_${cid}`).slice(0, 128),
+              userId,
+              contentId: cid,
+              contentType: raw.contentType === 'series' || cid.startsWith('s-') ? 'series' : 'movie',
+              addedAt: String(raw.addedAt || remoteUpdatedAt || new Date().toISOString())
+            };
+            if (raw.content && typeof raw.content === 'object') {
+              itemObj.content = raw.content;
+            }
+            cleanRemoteItems.push(itemObj);
+          }
+          watchlist = [
+            ...cleanRemoteItems,
+            ...watchlist.filter(w => w.userId !== userId)
+          ];
+          deduplicateWatchlist();
+          if (remoteUpdatedAt) {
+            watchlistBucketSyncedAt.set(userId, remoteUpdatedAt);
+          }
+          saveInteractionsStore();
+          if (migratedFromLegacy) {
+            await syncUserWatchlistToFirestore(userId).catch(() => {});
+          }
+        }
+      }
+    } else {
+      // If user already had local watchlist items before Firestore migration, backfill them to Firestore once
+      const localUserItems = watchlist.filter(w => w.userId === userId);
+      if (localUserItems.length > 0) {
+        await syncUserWatchlistToFirestore(userId).catch(() => {});
+      }
+    }
+  } catch (err) {
+    console.warn(`[Firestore Watchlist Hydrate Notice] for ${userId}:`, err);
+  }
+}
+
+async function runSerializedWatchlistMutation<T>(userId: string, task: () => Promise<T>): Promise<T> {
+  const previous = userWatchlistMutexQueues.get(userId) || Promise.resolve();
+  const next = previous.catch(() => undefined).then(task);
+  const tracked = next.finally(() => {
+    if (userWatchlistMutexQueues.get(userId) === tracked) {
+      userWatchlistMutexQueues.delete(userId);
+    }
+  });
+  userWatchlistMutexQueues.set(userId, tracked);
+  return next;
 }
 
 async function syncReviewToFirestore(review: ContentRatingReview, deleted = false, isUpdate = false) {
@@ -2363,6 +2923,35 @@ async function syncFromProductionFirestore() {
       console.warn('[Firestore onSnapshot deleted_items Init Notice]:', delListenErr);
     }
 
+    // 9b. Fetch persisted Pioneer user profiles from Firestore so cold-started instances preserve user identities
+    try {
+      const usersSnap = await firestoreGetDocs(firestoreCollection(firestoreDb, 'users'));
+      if (!usersSnap.empty) {
+        let importedUsers = 0;
+        usersSnap.forEach(docSnap => {
+          const u = docSnap.data() as User;
+          if (!u || !u.id || u.role === 'admin' || isDisallowedWatchlistUserId(u.id)) return;
+          const safeUsername = typeof u.username === 'string' && u.username.trim()
+            ? u.username.trim()
+            : (typeof u.piUsername === 'string' && u.piUsername.trim() ? u.piUsername.trim() : 'Pioneer');
+          const normalizedUser: User = { ...u, username: safeUsername, role: 'user' };
+          const existingIdx = users.findIndex(item => item.id === normalizedUser.id || (normalizedUser.piUserId && item.piUserId === normalizedUser.piUserId));
+          if (existingIdx >= 0) {
+            users[existingIdx] = { ...normalizedUser, ...users[existingIdx], username: users[existingIdx].username || safeUsername, role: users[existingIdx].role === 'admin' ? 'admin' : 'user' };
+          } else {
+            users.push(normalizedUser);
+            importedUsers++;
+          }
+        });
+        if (importedUsers > 0) {
+          saveUsersStore();
+          console.info(`[Firestore Sync] Synchronized ${importedUsers} users from production Firestore.`);
+        }
+      }
+    } catch (usrErr) {
+      console.warn('[Firestore Users Sync Notice]:', usrErr);
+    }
+
     // 10. Fetch Subscriptions from Firestore
     try {
       const subsSnap = await firestoreGetDocs(firestoreCollection(firestoreDb, 'subscriptions'));
@@ -2502,6 +3091,46 @@ app.get(['/api/release/current', '/api/release/active'], (_req: Request, res: Re
   res.json({ success: true, release: safeRelease });
 });
 
+// Lightweight catalog version endpoint for fast, zero-Firestore-read polling across PiNet & Pi Browser
+function buildReleaseVersionPayload() {
+  if (!activeRelease) {
+    activeRelease = publishAuthoritativeRelease('System Initialization');
+  }
+  const safeMovies = activeRelease.movies.filter(m => !deletedContentIds.has(m.id));
+  const safeSeries = activeRelease.series.filter(s => !deletedContentIds.has(s.id));
+  const signatureSource = JSON.stringify({
+    releaseId: activeRelease.releaseId,
+    revision: activeRelease.revision,
+    publishedAt: activeRelease.publishedAt,
+    deleted: Array.from(deletedContentIds).sort(),
+    movies: safeMovies.map(m => `${m.id}:${m.updatedAt || ''}:${m.title || ''}:${m.coverImageUrl || ''}`),
+    series: safeSeries.map(s => `${s.id}:${s.updatedAt || ''}:${s.title || ''}:${s.coverImageUrl || ''}:${s.seasonsCount || 0}`)
+  });
+  const catalogSignature = crypto.createHash('sha1').update(signatureSource).digest('hex');
+
+  return {
+    success: true,
+    releaseId: activeRelease.releaseId,
+    revision: activeRelease.revision,
+    publishedAt: activeRelease.publishedAt,
+    deletedCount: deletedContentIds.size,
+    counts: {
+      movies: safeMovies.length,
+      series: safeSeries.length,
+      seasons: activeRelease.seasons?.length || 0,
+      episodes: activeRelease.episodes?.length || 0
+    },
+    catalogSignature
+  };
+}
+
+app.get(['/api/release/version', '/api/catalog/version'], (_req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.json(buildReleaseVersionPayload());
+});
+
 // Admin action to publish authoritative release snapshot
 app.post('/api/admin/publish', verifyAdmin, (req: Request, res: Response) => {
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
@@ -2597,8 +3226,8 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
   // Regular user login or automatic pioneer discovery
   let user = users.find(u => 
     u.role !== 'admin' && (
-      u.username.toLowerCase() === username.toLowerCase() || 
-      u.email.toLowerCase() === username.toLowerCase()
+      (typeof u.username === 'string' && u.username.toLowerCase() === username.toLowerCase()) || 
+      (typeof u.email === 'string' && u.email.toLowerCase() === username.toLowerCase())
     )
   );
   if (!user) {
@@ -2629,7 +3258,7 @@ app.post('/api/auth/login', (req: Request, res: Response) => {
 
   res.json({
     success: true,
-    token: 'jwt_user_session_token_' + user.id,
+    token: generateUserSessionJwt(user),
     user,
     subscription: subEval.subscription,
     userTier: subEval.userTier,
@@ -2643,7 +3272,7 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
     return res.status(400).json({ error: 'Username is required' });
   }
 
-  const existing = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+  const existing = users.find(u => typeof u.username === 'string' && u.username.toLowerCase() === username.toLowerCase());
   if (existing) {
     return res.status(400).json({ error: 'Username is already registered' });
   }
@@ -2673,7 +3302,7 @@ app.post('/api/auth/register', (req: Request, res: Response) => {
 
   res.json({
     success: true,
-    token: 'jwt_user_session_token_' + newUser.id,
+    token: generateUserSessionJwt(newUser),
     user: newUser,
     userTier: 'FREE',
     serverTime: new Date().toISOString()
@@ -2731,7 +3360,16 @@ app.post(['/api/auth/pi', '/api/auth/pi/verify'], async (req: Request, res: Resp
       console.warn('[Pi Auth] MinePi /v2/me network check notice:', networkErr?.message || networkErr);
     }
 
-    const piUid = String(piUserData?.uid || req.body?.authResult?.user?.uid || req.body?.uid || '').trim();
+    const rawBodyUserId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+    const safeBodyUserId = !isDisallowedWatchlistUserId(rawBodyUserId) ? rawBodyUserId : '';
+    const extractedUidFromBodyId = safeBodyUserId.startsWith('usr_pi_') ? safeBodyUserId.slice(7) : '';
+    const piUid = String(
+      piUserData?.uid ||
+      req.body?.authResult?.user?.uid ||
+      req.body?.uid ||
+      extractedUidFromBodyId ||
+      ''
+    ).trim();
 
     // Check all potential sources for the authentic Pi Username, strictly filtering out any internal UUIDs
     const usernameCandidates = [
@@ -2748,13 +3386,43 @@ app.post(['/api/auth/pi', '/api/auth/pi/verify'], async (req: Request, res: Resp
       }
     }
 
-    // Match existing user primarily by UID or authentic Pi username
+    // Match existing non-admin Pioneer primarily by UID, explicit usr_pi_ id, or authentic Pi username (never crossing distinct piUserIds or disallowed IDs)
+    const piUsernameLower = piUsername ? piUsername.toLowerCase() : '';
     let user = users.find(u =>
-      (piUid && u.piUserId === piUid) ||
-      u.id === `usr_pi_${piUid}` ||
-      (piUsername && u.piUsername && u.piUsername.toLowerCase() === piUsername.toLowerCase()) ||
-      (piUsername && u.username.toLowerCase() === piUsername.toLowerCase())
+      !isDisallowedWatchlistUserId(u.id) &&
+      u.role !== 'admin' && (
+        (piUid && (u.piUserId === piUid || u.id === `usr_pi_${piUid}`)) ||
+        (safeBodyUserId && u.id === safeBodyUserId) ||
+        (piUsernameLower && (!piUid || !u.piUserId || u.piUserId === piUid) && typeof u.piUsername === 'string' && u.piUsername.toLowerCase() === piUsernameLower) ||
+        (piUsernameLower && (!piUid || !u.piUserId || u.piUserId === piUid) && typeof u.username === 'string' && u.username.toLowerCase() === piUsernameLower)
+      )
     );
+
+    // Cold-start safety: if in-memory Firestore user sync hasn't populated this Pioneer yet, look up directly in Firestore /users
+    if (!user && firestoreDb) {
+      const lookupIds = Array.from(new Set([
+        piUid ? `usr_pi_${piUid}` : '',
+        safeBodyUserId
+      ].filter(Boolean)));
+      for (const candidateId of lookupIds) {
+        try {
+          const snap = await firestoreGetDoc(firestoreDoc(firestoreDb, 'users', candidateId));
+          if (snap.exists()) {
+            const fsUser = snap.data() as User;
+            if (fsUser && fsUser.id && fsUser.role !== 'admin' && !isDisallowedWatchlistUserId(fsUser.id)) {
+              const safeUsername = typeof fsUser.username === 'string' && fsUser.username.trim()
+                ? fsUser.username.trim()
+                : (typeof fsUser.piUsername === 'string' && fsUser.piUsername.trim() ? fsUser.piUsername.trim() : (piUsername || 'Pioneer'));
+              user = { ...fsUser, username: safeUsername, role: 'user' };
+              users.push(user);
+              break;
+            }
+          }
+        } catch {
+          // ignore cold-start lookup fallback error
+        }
+      }
+    }
 
     if (user) {
       // Update session information with genuine Pi Username
@@ -2824,8 +3492,9 @@ app.post(['/api/auth/pi', '/api/auth/pi/verify'], async (req: Request, res: Resp
     const subEval = evaluateUserSubscription(user, new Date());
     saveUsersStore();
     syncUserToFirestore(user).catch(() => {});
+    hydrateUserWatchlistFromFirestore(user.id).catch(() => {});
 
-    const sessionToken = `jwt_pi_session_${user.id}_${Date.now()}`;
+    const sessionToken = generateUserSessionJwt(user);
 
     return res.json({
       success: true,
@@ -4847,6 +5516,9 @@ app.delete('/api/movies/:id', verifyAdmin, (req: Request, res: Response) => {
   if (activeRelease) {
     activeRelease.movies = activeRelease.movies.filter(m => m.id !== req.params.id);
     activeRelease.deletedContentIds = Array.from(deletedContentIds);
+    activeRelease.revision = (activeRelease.revision || 1) + 1;
+    activeRelease.releaseId = `rel_${Date.now()}_authoritative`;
+    activeRelease.publishedAt = new Date().toISOString();
     activeRelease.counts.movies = activeRelease.movies.length;
     savePublishedReleaseStore();
     if (firestoreDb) {
@@ -5149,6 +5821,9 @@ app.delete('/api/series/:id', verifyAdmin, (req: Request, res: Response) => {
     activeRelease.seasons = activeRelease.seasons ? activeRelease.seasons.filter(sn => sn.seriesId !== req.params.id) : [];
     activeRelease.episodes = activeRelease.episodes ? activeRelease.episodes.filter(ep => ep.seriesId !== req.params.id) : [];
     activeRelease.deletedContentIds = Array.from(deletedContentIds);
+    activeRelease.revision = (activeRelease.revision || 1) + 1;
+    activeRelease.releaseId = `rel_${Date.now()}_authoritative`;
+    activeRelease.publishedAt = new Date().toISOString();
     activeRelease.counts.series = activeRelease.series.length;
     activeRelease.counts.seasons = activeRelease.seasons.length;
     activeRelease.counts.episodes = activeRelease.episodes.length;
@@ -5455,42 +6130,187 @@ app.post('/api/history', (req: Request, res: Response) => {
   res.json({ success: true, historyItem });
 });
 
-// Watchlist
-app.get('/api/watchlist', (req: Request, res: Response) => {
-  const userId = (req.query.userId as string) || 'usr_demo';
-  const userWatchlist = watchlist.filter(w => w.userId === userId);
-  const items = userWatchlist.map(w => {
-    const movie = movies.find(m => m.id === w.contentId);
-    const series = seriesList.find(s => s.id === w.contentId);
-    return {
-      ...w,
-      content: movie || series
-    };
-  }).filter(i => Boolean(i.content));
-
-  res.json(items);
-});
-
-app.post('/api/watchlist/toggle', (req: Request, res: Response) => {
-  const { userId = 'usr_demo', contentId, contentType = 'movie' } = req.body;
-  const idx = watchlist.findIndex(w => w.userId === userId && w.contentId === contentId);
-  let inWatchlist = false;
-
-  if (idx > -1) {
-    watchlist.splice(idx, 1);
-    inWatchlist = false;
-  } else {
-    watchlist.unshift({
-      id: 'wl-' + Date.now(),
-      userId,
-      contentId,
-      contentType,
-      addedAt: new Date().toISOString()
+// Watchlist (Strictly Authenticated, Isolated Per-User, Persistent in Firestore + Local Store)
+app.get('/api/watchlist', async (req: Request, res: Response) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+  const session = await verifyAuthenticatedWatchlistSession(req);
+  if (!session) {
+    const hasAuth = Boolean(req.headers.authorization);
+    console.warn(`[Watchlist GET] 401 unauthorized (origin=${req.headers.origin || 'same-origin'}, hasAuth=${hasAuth})`);
+    return res.status(401).json({
+      success: false,
+      error: 'Unauthorized: Valid Pioneer session required to view My List.'
     });
-    inWatchlist = true;
   }
 
-  res.json({ success: true, inWatchlist });
+  const requestedUserId = typeof req.query.userId === 'string' ? req.query.userId.trim() : '';
+  if (!isRequestedUserAuthorized(session, requestedUserId)) {
+    console.warn(`[Watchlist GET] 403 forbidden (sessionUser=${session.userId}, requestedUser=${requestedUserId})`);
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: Cannot access another user\'s private My List.'
+    });
+  }
+
+  const targetUserId = (session.isAdmin && requestedUserId) ? requestedUserId : session.userId;
+  await hydrateUserWatchlistFromFirestore(targetUserId);
+  const items = getEnrichedWatchlistForUser(targetUserId);
+  return res.json(items);
+});
+
+app.post('/api/watchlist/toggle', async (req: Request, res: Response) => {
+  const session = await verifyAuthenticatedWatchlistSession(req);
+  if (!session) {
+    const hasAuth = Boolean(req.headers.authorization);
+    console.warn(`[Watchlist Toggle] 401 unauthorized (origin=${req.headers.origin || 'same-origin'}, hasAuth=${hasAuth})`);
+    return res.status(401).json({
+      success: false,
+      error: 'Unauthorized: Valid Pioneer session required to update My List.'
+    });
+  }
+
+  const requestedUserId = typeof req.body?.userId === 'string' ? req.body.userId.trim() : '';
+  if (!isRequestedUserAuthorized(session, requestedUserId)) {
+    console.warn(`[Watchlist Toggle] 403 forbidden (sessionUser=${session.userId}, requestedUser=${requestedUserId})`);
+    return res.status(403).json({
+      success: false,
+      error: 'Forbidden: Cannot modify another user\'s private My List.'
+    });
+  }
+
+  const targetUserId = (session.isAdmin && requestedUserId) ? requestedUserId : session.userId;
+  const contentId = typeof req.body?.contentId === 'string' ? req.body.contentId.trim() : '';
+  if (!contentId || contentId.length > 128) {
+    return res.status(400).json({ success: false, error: 'Valid contentId is required.' });
+  }
+
+  const pairKey = `${targetUserId}::${contentId}`;
+  const existingOp = inFlightWatchlistToggleOps.get(pairKey);
+  if (existingOp) {
+    try {
+      const settled = await existingOp;
+      return res.json(settled);
+    } catch (err: any) {
+      return res.status(503).json({ success: false, error: err?.message || 'Failed to save My List.' });
+    }
+  }
+
+  const opPromise = runSerializedWatchlistMutation(targetUserId, async () => {
+    await hydrateUserWatchlistFromFirestore(targetUserId);
+    deduplicateWatchlist();
+
+    const previousUserItems = watchlist.filter(w => w.userId === targetUserId).map(w => ({ ...w }));
+    const existingIdx = watchlist.findIndex(w => w.userId === targetUserId && w.contentId === contentId);
+    let inWatchlist = false;
+    let toggledItem: WatchlistItem | null = null;
+
+    if (existingIdx > -1) {
+      // Remove only this item from this user's My List (never touch catalog)
+      watchlist = watchlist.filter(w => !(w.userId === targetUserId && w.contentId === contentId));
+      inWatchlist = false;
+    } else {
+      const found = await findCatalogContentByIdAsync(contentId);
+      if (!found) {
+        const notFoundErr: any = new Error('Target movie or series was not found.');
+        notFoundErr.statusCode = 404;
+        throw notFoundErr;
+      }
+
+      const resolvedType: ContentType = found.contentType;
+      const snapshot = buildCompactWatchlistContentSnapshot(found.item, resolvedType);
+      const newItem: WatchlistItem & { content?: any } = {
+        id: `wl-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+        userId: targetUserId,
+        contentId,
+        contentType: resolvedType,
+        addedAt: new Date().toISOString(),
+        content: snapshot
+      };
+      watchlist.unshift(newItem);
+      inWatchlist = true;
+      toggledItem = newItem;
+    }
+
+    try {
+      await syncUserWatchlistToFirestore(targetUserId);
+      saveInteractionsStore();
+    } catch (persistErr: any) {
+      // Roll back in-memory mutation if cloud persistence failed (never fake success!)
+      watchlist = [
+        ...previousUserItems,
+        ...watchlist.filter(w => w.userId !== targetUserId)
+      ];
+      throw new Error(persistErr?.message || 'Failed to persist My List to Firestore.');
+    }
+
+    return {
+      success: true,
+      inWatchlist,
+      item: toggledItem,
+      items: getEnrichedWatchlistForUser(targetUserId)
+    };
+  });
+
+  inFlightWatchlistToggleOps.set(pairKey, opPromise);
+  try {
+    const result = await opPromise;
+    return res.json(result);
+  } catch (err: any) {
+    const status = err?.statusCode === 404 ? 404 : 503;
+    return res.status(status).json({
+      success: false,
+      error: err?.message || 'Failed to persist My List change.'
+    });
+  } finally {
+    if (inFlightWatchlistToggleOps.get(pairKey) === opPromise) {
+      inFlightWatchlistToggleOps.delete(pairKey);
+    }
+  }
+});
+
+app.delete('/api/watchlist/:contentId', async (req: Request, res: Response) => {
+  const session = await verifyAuthenticatedWatchlistSession(req);
+  if (!session) {
+    return res.status(401).json({
+      success: false,
+      error: 'Unauthorized: Valid Pioneer session required.'
+    });
+  }
+
+  const contentId = String(req.params.contentId || '').trim();
+  if (!contentId || contentId.length > 128) {
+    return res.status(400).json({ success: false, error: 'Valid contentId is required.' });
+  }
+
+  const targetUserId = session.userId;
+  try {
+    const result = await runSerializedWatchlistMutation(targetUserId, async () => {
+      await hydrateUserWatchlistFromFirestore(targetUserId);
+      const previousUserItems = watchlist.filter(w => w.userId === targetUserId).map(w => ({ ...w }));
+      watchlist = watchlist.filter(w => !(w.userId === targetUserId && w.contentId === contentId));
+      try {
+        await syncUserWatchlistToFirestore(targetUserId);
+        saveInteractionsStore();
+      } catch (persistErr: any) {
+        watchlist = [
+          ...previousUserItems,
+          ...watchlist.filter(w => w.userId !== targetUserId)
+        ];
+        throw new Error(persistErr?.message || 'Failed to remove item from Firestore My List.');
+      }
+      return {
+        success: true,
+        inWatchlist: false,
+        items: getEnrichedWatchlistForUser(targetUserId)
+      };
+    });
+    return res.json(result);
+  } catch (err: any) {
+    return res.status(503).json({
+      success: false,
+      error: err?.message || 'Failed to remove item from My List.'
+    });
+  }
 });
 
 // Reviews and Ratings (Server-Side Persistent with Firestore & Disk backup)
@@ -6729,6 +7549,9 @@ async function startServer() {
     const distPath = path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate, max-age=0');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

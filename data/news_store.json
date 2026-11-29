@@ -5,27 +5,27 @@
       "contentHtml": "<h2><u><b>Day 1</b></u></h2><h3><u><b>Kicks Off With Major Developer Platform Updates, Ecosystem Initiatives, and App Showcases</b></u></h3><div><br /></div><h3><b><i>Muhtasari wa Kilichojadiliwa Siku ya Kwanza (Tarehe 17/11/2026):</i></b></h3><div><br /></div><div>​<b>Maboresho ya Jukwaa la Waendelezaji (Developer Platform Updates): Timu ya Pi Core (pamoja na waanzilishi Nicolas Kokkalis na Chengdiao Fan) iliwasilisha maboresho ya zana za kujengea programu, ikiwemo Pi App Studio, SoloHost, na Developer Portal zinazorahisisha ujenzi wa dApps.</b></div><div><br /></div><div>​<b>1. Zana Mpya za Kuwezesha Wasanidi Programu (AI-Assisted Tools &amp; Developer Console)</b></div><div><b>​● Konsole Mpya ya Wasanidi Programu: Imezinduliwa kuwapa watengenezaji wa programu mahali pamoja pa kusimamia programu, nyaraka, na rasilimali zote.</b></div><div><b>● ​Matumizi ya AI (MCP Server): Mfumo mpya wa Model Context Protocol (MCP) unaruhusu AI agents kuunganishwa moja kwa moja na Pi platform kusaidia kuunda, kusajili, na kuunganisha programu kwa kasi kubwa kuliko ilivyokuwa awali.</b></div><div><b><br /></b></div><div><b>2. Mikataba Mahiri na Mifumo ya Malipo (Subscriptions &amp; X42 Payments)</b></div><div><b>● ​Usajili wa Mara kwa Mara (Onchain Subscriptions): Wasanidi programu sasa wanaweza kutumia smart contracts kuweka huduma za malipo ya mwezi au wiki kwa watumiaji (kama vile michezo au huduma za mtandaoni) bila kulazimika kuidhinisha kila malipo mara kwa mara </b></div><div><b>● ​X42 Payment Standard: Ushirikiano wa malipo unaoruhusu AI agents, programu, na roboti kulipia huduma moja kwa moja kwa kutumia Test Pi kupitia mtandao huo.</b></div><div><b><br /></b></div><div><b>3. Maendeleo ya Michezo na Jukwaa la City Games</b></div><div><b>● ​Kulikuwa na mahojiano na Jeremy (Mwanzilishi mwenza wa City Games) ambapo alieleza mafanikio ya jukwaa lao la HTML5 ndani ya Pi Browser.</b></div><div><b>● ​Takwimu: City Games ina michezo karibu 70, akaunti zaidi ya 350,000, na wastani wa wachezaji 40,000 kila siku huku wakidhibiti kiwango kizuri cha urudishaji wa wachezaji (retention rate).</b></div><div><b><br /></b></div><div><b>​4. Mikakati ya Baadaye na Matangazo Maalum</b></div><div><b>● ​Pi Launchpad &amp; DEX: Mpango wa kuleta Launchpad na Automated Market Maker (AMM) kwenye Mainnet ifikapo robo ya kwanza ya mwaka 2027 (Q1 2027) .</b></div><div><b>​● Mpango wa Masoko na Tuzo: Pi Foundation ilitangaza bajeti maalum ya masoko kusaidia programu zenye ubora kukuza watumiaji wao, pamoja na kutangaza kuanza kwa mashindano ya Pi Hackathon yenye zawadi zenye thamani ya hadi USDT 200,000 kuanzia tarehe 19 Novemba .</b></div><div><b><br /></b></div><div><b>#PiFlix+  #Pi Network Ecosystem </b></div><div><br /></div>",
       "images": [
         {
-          "type": "image",
-          "url": "https://i.postimg.cc/W3LMrMBs/Screenshot-20261117-183419.png",
-          "originalName": "Screenshot-20261117-183419.png",
           "id": "nimg_url_1795013168535_aa7c",
-          "mimeType": "image/png",
-          "sourceType": "external_url",
+          "storageType": "external_url",
           "provider": "external_image",
-          "storageType": "external_url"
+          "url": "https://i.postimg.cc/W3LMrMBs/Screenshot-20261117-183419.png",
+          "sourceType": "external_url",
+          "originalName": "Screenshot-20261117-183419.png",
+          "mimeType": "image/png",
+          "type": "image"
         },
         {
           "id": "nimg_url_1795013269513_jmgt",
-          "mimeType": "image/jpeg",
           "url": "https://i.postimg.cc/j5vq4TWR/IMG-20261108-WA0015.jpg",
-          "storageType": "external_url",
           "originalName": "IMG-20261108-WA0015.jpg",
           "provider": "external_image",
-          "sourceType": "external_url",
-          "type": "image"
+          "storageType": "external_url",
+          "type": "image",
+          "mimeType": "image/jpeg",
+          "sourceType": "external_url"
         }
       ],
-      "commentsCount": 5,
+      "commentsCount": 6,
       "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
       "authorName": "PiFlix+",
       "status": "published",
@@ -53,18 +53,111 @@
       "id": "news_1795081145940_f6n2x",
       "images": [
         {
+          "type": "image",
+          "sourceType": "external_url",
           "provider": "external_image",
           "url": "https://i.postimg.cc/W3LMrMBs/Screenshot-20261117-183419.png",
-          "sourceType": "external_url",
-          "mimeType": "image/png",
-          "id": "nimg_url_1795081125190_4sai",
           "originalName": "Screenshot-20261117-183419.png",
           "storageType": "external_url",
-          "type": "image"
+          "mimeType": "image/png",
+          "id": "nimg_url_1795081125190_4sai"
         }
       ],
       "authorName": "PiFlix+",
       "plainText": "Pi Ecosystem Summit Siku ya 2: AI, Ushiriki wa Binadamu na Mifumo ya Pi.\nTarehe 18/11/2026\nJinsi Pi Network inavyounganisha AI, watumiaji waliothibitishwa (KYC), na watengenezaji wa programu kuelekea uzinduzi wa hackathon yenye zawadi ya hadi 200,000 USDT.\n​Wahusika Waliojadili:\n● Nicolas Kokkalis - Mwanzilishi  wa Pi Network (Host)\n​● Kevin – Aliwasilisha onyesho la Pi Data Lab \n● ​Mwongoza Kiufundi wa CD Games – Aliwasilisha ujumuishaji wa SDK ya Pi kwenye michezo ya CD Games. \n●​ Chengdiao Fan – Mwanzilishi mwenza wa Pi Network (alishiriki mjadala wa watengenezaji) .\n● ​Jay – Kutoka mradi wa Resonant (alishiriki mjadala wa watengenezaji) \n​Muhtasari Mkuu wa Kilichojadiliwa\n1. ​Pi Data Lab (Human-in-the-Loop): Jukwaa jipya linalounganisha kampuni na watengenezaji wa AI na watumiaji wa Pi waliothibitishwa (KYC) ili kufanya kazi zinazohitaji uamuzi halisi wa binadamu (kama kuchambua hisia za ujumbe) na kulipwa kwa tokeni/Pi baada ya uthibitisho wa ubora .\n\n2. Solo Host & AI Skill: Zana mpya ya AI inayowasaidia watengenezaji kuandaa faili za usanidi (Docker Compose na config) na kufanyia majaribio programu za Docker ili ziweze kuchapishwa na kutumika moja kwa moja kwenye Pi Desktop.\n\n3. CD Games & Pi SDK: Onyesho la jinsi michezo ya kivinjari inavyotumia Pi Sign-in, Pi Payments (kwa kuongeza salio la CDcoin na kushughulikia malipo yasiyokamilika), Pi Ads yenye uthibitisho wa seva, na local storage kwa mipangilio kama lugha .\n\n​4. Resonant & Thamani ya Data ya AI: Mjadala kuhusu jinsi Resonant inavyokusanya maamuzi ya binadamu kwenye changamoto za kimaadili ili kupima uelekevu wa AI, umuhimu wa tafsiri ya lugha za asili ili kuongeza ushiriki wa watumiaji, na mpito wa Pi kuelekea matumizi halisi (utility) kupitia Pi Browser .\n5. Tangazo la Hackathon: Kilele cha mkutano kilitangazwa kufuatia uzinduzi wa Pi Next hackathon yenye dimbwi la zawadi la hadi 200,000 USDT.\n\n#PiFlix+ #PiNetwork Ecosystem \n​"
+    },
+    {
+      "authorRole": "admin",
+      "likesCount": 1,
+      "updatedAt": "2026-11-19T19:06:54.684Z",
+      "title": "Pi Data Lab",
+      "plainText": "Pi Network Yazindua Pi DataLab: Jinsi Pioneers Watakavyolipwa kwa Kufundisha AI\n\n​Jukwaa jipya la \"Human-in-the-Loop\" linalounganisha makampuni ya AI na watumiaji waliothibitishwa (KYC) wa Pi Network ili kukamilisha kazi za data na kupata malipo ya Pi.\n\nWahusika Waliojadili:\n​Kevin (Mwasilishaji kutoka timu ya Pi Network)\n\n​Mambo Muhimu Yaliyojadiliwa:\n​Pi DataLab ni Nini?\nNi jukwaa jipya linalounganisha biashara na watengenezaji wa Akili Mnemba (AI) wanaohitaji msaada wa kibinadamu (human-in-the-loop) na mtandao wa kimataifa wa watumiaji wa Pi Network waliothibitishwa utambulisho (KYC) .\nKwa Nini Mwanadamu Anahitajika Kwenye AI?\nLicha ya uwezo wa AI, bado inahitaji uamuzi wa binadamu kwenye mambo kama kutambua hisia halisi, kejeli (sarcasm), kutathmini taarifa, na kutoa maoni ya uhalisia .\n​Jinsi Makampuni Yanavyotengeneza Kazi (Mfano wa Demo):\nKevin alionyesha jinsi kampuni inavyoweza kuunda mradi (mfano: Sentiment Classification – kutambua kama ujumbe wa mteja ni chanya, hasi, au wa kawaida).\nMakampuni yanaweza kuchagua vigezo kama vile watumiaji waliopita KYC pekee, lugha, na eneo la kijiografia .\n​Mfumo wa Ubora na Uaminifu (Quality Layer):\nJukwaa lina mfumo madhubuti unaofuatilia umakini na juhudi za mfanyakazi (task doer), muda anaotumia kukamilisha kazi, na usahihi wa majibu yake ili kulinda ubora wa data .\nMalipo na Hali ya Sasa ya Jukwaa:\nKwa sasa toleo la kwanza lipo kwenye majaribio (staging environment) na linatarajiwa kuingia kwenye majaribio ya uzalishaji (production pilot) hivi karibuni. Toleo rasmi litakapozinduliwa, Pioneers wataweza kuchagua kazi kwenye soko la kazi (task marketplace) na kulipwa moja kwa moja kupitia Mainnet wallets zao .",
+      "commentsCount": 0,
+      "publishedAt": "2026-11-19T19:06:54.684Z",
+      "videos": [
+        {
+          "provider": "youtube",
+          "url": "https://www.youtube.com/watch?v=EJrW57de70E",
+          "sourceType": "external_url",
+          "externalId": "EJrW57de70E",
+          "type": "video",
+          "originalName": "Pi DataLab Introduction and Demo",
+          "embedUrl": "https://www.youtube.com/embed/EJrW57de70E?rel=0&playsinline=1",
+          "isShort": false,
+          "id": "nvid_yt_EJrW57de70E_1795115193499",
+          "storageType": "external_url",
+          "mimeType": "text/html"
+        }
+      ],
+      "createdAt": "2026-11-19T19:06:54.684Z",
+      "authorName": "PiFlix+",
+      "contentHtml": "<h2><u>Pi Network Yazindua Pi DataLab: Jinsi Pioneers Watakavyolipwa kwa Kufundisha AI</u></h2><div><br /></div><div>​<b><i>Jukwaa jipya la &quot;Human-in-the-Loop&quot; linalounganisha makampuni ya AI na watumiaji waliothibitishwa (KYC) wa Pi Network ili kukamilisha kazi za data na kupata malipo ya Pi.</i></b></div><div><b><i><br /></i></b></div><h3><b><i>Wahusika Waliojadili:</i></b></h3><div><b><i>​Kevin (Mwasilishaji kutoka timu ya Pi Network)</i></b></div><div><b><i><br /></i></b></div><div><b><i>​Mambo Muhimu Yaliyojadiliwa:</i></b></div><h3><b><i>​Pi DataLab ni Nini?</i></b></h3><div><b><i>Ni jukwaa jipya linalounganisha biashara na watengenezaji wa Akili Mnemba (AI) wanaohitaji msaada wa kibinadamu (human-in-the-loop) na mtandao wa kimataifa wa watumiaji wa Pi Network waliothibitishwa utambulisho (KYC) .</i></b></div><div><b><i>Kwa Nini Mwanadamu Anahitajika Kwenye AI?</i></b></div><div><b><i>Licha ya uwezo wa AI, bado inahitaji uamuzi wa binadamu kwenye mambo kama kutambua hisia halisi, kejeli (sarcasm), kutathmini taarifa, na kutoa maoni ya uhalisia .</i></b></div><h3><b><i>​Jinsi Makampuni Yanavyotengeneza Kazi (Mfano wa Demo):</i></b></h3><div><b><i>Kevin alionyesha jinsi kampuni inavyoweza kuunda mradi (mfano: Sentiment Classification – kutambua kama ujumbe wa mteja ni chanya, hasi, au wa kawaida).</i></b></div><div><b><i>Makampuni yanaweza kuchagua vigezo kama vile watumiaji waliopita KYC pekee, lugha, na eneo la kijiografia .</i></b></div><h3><i><b>​Mfumo wa Ubora na Uaminifu (Quality Layer):</b></i></h3><div><b><i>Jukwaa lina mfumo madhubuti unaofuatilia umakini na juhudi za mfanyakazi (task doer), muda anaotumia kukamilisha kazi, na usahihi wa majibu yake ili kulinda ubora wa data .</i></b></div><h3><b><i>Malipo na Hali ya Sasa ya Jukwaa:</i></b></h3><div><b><i>Kwa sasa toleo la kwanza lipo kwenye majaribio (staging environment) na linatarajiwa kuingia kwenye majaribio ya uzalishaji (production pilot) hivi karibuni. Toleo rasmi litakapozinduliwa, Pioneers wataweza kuchagua kazi kwenye soko la kazi (task marketplace) na kulipwa moja kwa moja kupitia Mainnet wallets zao .</i></b></div><div><b><i><br /></i></b></div><div><b><i><br /></i></b></div><div><b><i><br /></i></b></div>",
+      "images": [],
+      "status": "published",
+      "id": "news_1795115214684_3cvkt",
+      "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1"
+    },
+    {
+      "title": "Pi SoloHost AI Skill Demo",
+      "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "commentsCount": 0,
+      "authorName": "PiFlix+",
+      "images": [],
+      "contentHtml": "<h2><u><b>Pi SoloHost AI Skill Demo,<br /></b><b>Jinsi Wasanidi Wanavyoweza Kuleta App Kwenye Pi Desktop Kwa Urahisi.</b></u></h2><h2><b><i>Kurahisisha Ufungaji wa Programu za Docker Kwenye Mfumo wa Pi Desktop Kwa Kutumia AI Skill Mpya.</i></b></h2><p><b>Iliwasilishwa na Kevin (Msanidi (Developer/Mwakilishi wa Pi Network)</b></p><div><b><u>Muhtasari wa Kilichojadiliwa</u></b></div><p>● ​<b>Lengo la Pi SoloHost: Huwapa wasanidi programu (developers) njia ya kuleta programu zinazojitegemea (self-hosted applications) kwenye Pi Desktop, na kufungua soko la watumiaji zaidi ya 420,000 wa node na Pi Desktop (na uwezekano wa kuwafikia Pioneers wengi zaidi).</b></p><p>● <b>​Sharti la Msingi (Docker Image): Programu yoyote inayoweza kufungashwa kama Docker image ya umma (public docker image) inaweza kuandaliwa kwa ajili ya SoloHost.</b></p><p><b><u>Mafaili Mawili Muhimu ya YML</u></b></p><p><b>Ili app ifanye kazi SoloHost, inahitaji mafaili mawili ya mipangilio (YML files):</b></p><p>​1. Faili la Docker Compose (linabainisha image ipi iendeshwe na jinsi ya kuiendesha).</p><p>​2. Faili la Configuration Options (linaweka fomu ya mipangilio anayoiona mtumiaji anaposakinisha app).</p><p>● <b><u>​Kazi ya AI Skill</u></b></p><p><b>Badala ya kuandika mipangilio hiyo yote kwa mkono, AI Skill husoma kanuni za GitHub (pi-node/solohhost), huchunguza nyaraka za app husika (mfano milango ya port na environment variables), na kumuuliza msanidi chaguo anazotaka (kama watoa huduma wa AI, Telegram, au utafutaji wa wavuti).</b></p><p>​<b><u>Ukaguzi na Majaribio Otomatiki</u></b></p><p><b>AI huendesha SoloHost hosted validator kurekebisha makosa na kufanya jaribio la ndani (local test) kuhakikisha kiolesura (UI) kinaonekana vizuri kwenye Pi Desktop kabla ya kuchapishwa.</b></p><p><b>​<u>Matumizi Mengine Yanayopendekezwa</u> Programu za AI (zinazotumia API keys au local models), dashibodi/zana za ufuatiliaji kama Grafana, na mifumo yenye huduma nyingi (multi-service apps).</b></p><p><b><i>Katika demo hii, app ya OpenClaw ilijaribiwa kuanzia hatua ya ufungaji wa plugin hadi ikafanya kazi kikamilifu kwenye Pi Desktop.</i></b></p><p><b><i>Chanzo cha msimbo na mwongozo vinapatikana kwenye GitHub ya pi-node/solohhost.</i></b></p><p><br /></p>",
+      "status": "published",
+      "createdAt": "2026-11-21T07:38:15.753Z",
+      "authorRole": "admin",
+      "plainText": "Pi SoloHost AI Skill Demo,\nJinsi Wasanidi Wanavyoweza Kuleta App Kwenye Pi Desktop Kwa Urahisi.\nKurahisisha Ufungaji wa Programu za Docker Kwenye Mfumo wa Pi Desktop Kwa Kutumia AI Skill Mpya.\nIliwasilishwa na Kevin (Msanidi (Developer/Mwakilishi wa Pi Network)\nMuhtasari wa Kilichojadiliwa\n● ​Lengo la Pi SoloHost: Huwapa wasanidi programu (developers) njia ya kuleta programu zinazojitegemea (self-hosted applications) kwenye Pi Desktop, na kufungua soko la watumiaji zaidi ya 420,000 wa node na Pi Desktop (na uwezekano wa kuwafikia Pioneers wengi zaidi).\n● ​Sharti la Msingi (Docker Image): Programu yoyote inayoweza kufungashwa kama Docker image ya umma (public docker image) inaweza kuandaliwa kwa ajili ya SoloHost.\nMafaili Mawili Muhimu ya YML\nIli app ifanye kazi SoloHost, inahitaji mafaili mawili ya mipangilio (YML files):\n​1. Faili la Docker Compose (linabainisha image ipi iendeshwe na jinsi ya kuiendesha).\n​2. Faili la Configuration Options (linaweka fomu ya mipangilio anayoiona mtumiaji anaposakinisha app).\n● ​Kazi ya AI Skill\nBadala ya kuandika mipangilio hiyo yote kwa mkono, AI Skill husoma kanuni za GitHub (pi-node/solohhost), huchunguza nyaraka za app husika (mfano milango ya port na environment variables), na kumuuliza msanidi chaguo anazotaka (kama watoa huduma wa AI, Telegram, au utafutaji wa wavuti).\n​Ukaguzi na Majaribio Otomatiki\nAI huendesha SoloHost hosted validator kurekebisha makosa na kufanya jaribio la ndani (local test) kuhakikisha kiolesura (UI) kinaonekana vizuri kwenye Pi Desktop kabla ya kuchapishwa.\n​Matumizi Mengine Yanayopendekezwa Programu za AI (zinazotumia API keys au local models), dashibodi/zana za ufuatiliaji kama Grafana, na mifumo yenye huduma nyingi (multi-service apps).\nKatika demo hii, app ya OpenClaw ilijaribiwa kuanzia hatua ya ufungaji wa plugin hadi ikafanya kazi kikamilifu kwenye Pi Desktop.\nChanzo cha msimbo na mwongozo vinapatikana kwenye GitHub ya pi-node/solohhost.",
+      "publishedAt": "2026-11-21T07:38:15.753Z",
+      "likesCount": 1,
+      "updatedAt": "2026-11-21T07:38:15.753Z",
+      "id": "news_1795246695754_m1xlk",
+      "videos": [
+        {
+          "embedUrl": "https://www.youtube.com/embed/3lLzRz8Fbi0?rel=0&playsinline=1",
+          "id": "nvid_yt_3lLzRz8Fbi0_1795246685292",
+          "provider": "youtube",
+          "url": "https://www.youtube.com/watch?v=3lLzRz8Fbi0",
+          "type": "video",
+          "storageType": "external_url",
+          "isShort": false,
+          "mimeType": "text/html",
+          "originalName": "Pi SoloHost AI Skill Demo",
+          "sourceType": "external_url",
+          "externalId": "3lLzRz8Fbi0"
+        }
+      ]
+    },
+    {
+      "publishedAt": "2026-11-22T05:53:15.616Z",
+      "authorRole": "admin",
+      "likesCount": 0,
+      "contentHtml": "<h2><u>JUST IN: Pi Yazindua Shindano la &quot;Pi Next&quot; Lenye Zawadi ya USDT 200,000</u></h2><div><b>Siku ya tatu ya mkutano wa Pi Ecosystem Summit imefunguliwa kwa uzinduzi wa shindano jipya la programu (Pi Next Hackathon) lenye dimbwi la zawadi la USDT 200,000 kwa ajili ya kuunda programu za watumiaji zaidi ya milioni 60 wa Pi.</b></div><div><b><br /></b></div><div><b><u>Yaliyojiri Kwa Ufupi</u></b></div><div><b>​● Ujenzi wa Programu: Watengenezaji wanaweza kutumia AI coding agents, Pi Developer Console, zana mpya za mkutano huu, au kuleta programu zao binafsi kupitia SoloHost.</b></div><div><b>● ​Msaada wa Masoko: Pi Foundation imetenga hadi Pi milioni 20 (App Growth Initiative) kusaidia kutangaza programu zitakazokidhi vigezo.</b></div><div><b>● ​Hatua Inayofuata: Maelezo ya ushiriki yapo kwenye blogu rasmi ya Pi Network, na Pioneers wanahimizwa kusambaza taarifa hii kwa watengenezaji programu (developers). </b></div>",
+      "id": "news_1795326795617_q1jku",
+      "title": "Pi Ecosystem Summit DAY 3",
+      "commentsCount": 2,
+      "createdAt": "2026-11-22T05:53:15.616Z",
+      "images": [
+        {
+          "url": "/api/media/news/images/nimg_1795326781487_adym1f",
+          "filename": "nimg_1795326781487_adym1f.jpg",
+          "type": "image",
+          "sourceType": "device_upload",
+          "storageType": "firestore_cloud",
+          "size": 126357,
+          "provider": "device",
+          "id": "nimg_1795326781487_adym1f",
+          "mimeType": "image/jpeg",
+          "originalName": "1001445229.jpg",
+          "assetUrl": "/api/media/news/images/nimg_1795326781487_adym1f"
+        }
+      ],
+      "authorName": "PiFlix+",
+      "status": "published",
+      "authorId": "1Z7e4HXSEsV20glicoYU1jsuamp1",
+      "updatedAt": "2026-11-22T05:53:15.616Z",
+      "videos": [],
+      "plainText": "JUST IN: Pi Yazindua Shindano la \"Pi Next\" Lenye Zawadi ya USDT 200,000\nSiku ya tatu ya mkutano wa Pi Ecosystem Summit imefunguliwa kwa uzinduzi wa shindano jipya la programu (Pi Next Hackathon) lenye dimbwi la zawadi la USDT 200,000 kwa ajili ya kuunda programu za watumiaji zaidi ya milioni 60 wa Pi.\n\nYaliyojiri Kwa Ufupi\n​● Ujenzi wa Programu: Watengenezaji wanaweza kutumia AI coding agents, Pi Developer Console, zana mpya za mkutano huu, au kuleta programu zao binafsi kupitia SoloHost.\n● ​Msaada wa Masoko: Pi Foundation imetenga hadi Pi milioni 20 (App Growth Initiative) kusaidia kutangaza programu zitakazokidhi vigezo.\n● ​Hatua Inayofuata: Maelezo ya ushiriki yapo kwenye blogu rasmi ya Pi Network, na Pioneers wanahimizwa kusambaza taarifa hii kwa watengenezaji programu (developers)."
     }
   ],
   "newsLikes": [
@@ -121,6 +214,24 @@
       "userId": "usr_pi_augastino",
       "username": "Augastino",
       "createdAt": "2026-11-19T10:06:50.854Z"
+    },
+    {
+      "id": "plike_news_1795115214684_3cvkt_usr_pi_augastino",
+      "targetType": "post",
+      "postId": "news_1795115214684_3cvkt",
+      "targetId": "news_1795115214684_3cvkt",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-20T11:56:10.233Z"
+    },
+    {
+      "id": "plike_news_1795246695754_m1xlk_usr_pi_augastino",
+      "targetType": "post",
+      "postId": "news_1795246695754_m1xlk",
+      "targetId": "news_1795246695754_m1xlk",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-21T14:52:36.780Z"
     }
   ],
   "newsComments": [
@@ -167,9 +278,21 @@
       "text": "Hii Imekaa poaa sana",
       "username": "Nexiazy",
       "id": "ncmt_1795104688644_xpnie",
-      "repliesCount": 0,
+      "repliesCount": 1,
       "postId": "news_1795013280917_mipqp",
-      "likesCount": 0
+      "likesCount": 1
+    },
+    {
+      "id": "ncmt_1795329570842_52t9d",
+      "profileEmoji": "🐼",
+      "userImage": "🐼",
+      "repliesCount": 1,
+      "text": "Taarifa nzuri.",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "postId": "news_1795326795617_q1jku",
+      "likesCount": 0,
+      "createdAt": "2026-11-22T06:39:30.842Z"
     }
   ],
   "newsReplies": [
@@ -207,6 +330,30 @@
       "postId": "news_1795013280917_mipqp",
       "profileEmoji": "🐼",
       "username": "Augastino"
+    },
+    {
+      "text": "Vipi lakini mambo mengine boss",
+      "userImage": "🐼",
+      "username": "Augastino",
+      "commentId": "ncmt_1795104688644_xpnie",
+      "profileEmoji": "🐼",
+      "userId": "usr_pi_augastino",
+      "createdAt": "2026-11-19T18:15:24.155Z",
+      "likesCount": 0,
+      "postId": "news_1795013280917_mipqp",
+      "id": "nrep_1795112124155_mv75r"
+    },
+    {
+      "commentId": "ncmt_1795329570842_52t9d",
+      "userImage": "🐼",
+      "postId": "news_1795326795617_q1jku",
+      "profileEmoji": "🐼",
+      "userId": "usr_pi_augastino",
+      "id": "nrep_1795329683930_yo438",
+      "createdAt": "2026-11-22T06:41:23.930Z",
+      "username": "Augastino",
+      "likesCount": 0,
+      "text": "Sana"
     }
   ],
   "newsCommentLikes": [
@@ -259,6 +406,16 @@
       "userId": "usr_pi_augastino",
       "username": "Augastino",
       "createdAt": "2026-11-19T11:06:18.159Z"
+    },
+    {
+      "id": "clike_ncmt_1795104688644_xpnie_usr_pi_augastino",
+      "targetType": "comment",
+      "postId": "news_1795013280917_mipqp",
+      "targetId": "ncmt_1795104688644_xpnie",
+      "commentId": "ncmt_1795104688644_xpnie",
+      "userId": "usr_pi_augastino",
+      "username": "Augastino",
+      "createdAt": "2026-11-19T18:15:07.634Z"
     }
   ],
   "newsReplyLikes": [

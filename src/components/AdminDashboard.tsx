@@ -913,6 +913,11 @@ export const AdminDashboard: React.FC = () => {
 
     setBatchMovieProgress({ completed: files.length, total: files.length, currentName: 'All files processed' });
     setBatchMovieUploading(false);
+    try {
+      await publishRelease();
+    } catch (pubErr) {
+      console.warn('Auto-publish after batch upload notice:', pubErr);
+    }
     await refreshContent();
   };
 
@@ -1178,13 +1183,13 @@ export const AdminDashboard: React.FC = () => {
       removeContentItem(itemId);
       const cleanMovies = movies.filter(m => m.id !== itemId);
       const cleanSeries = seriesList.filter(s => s.id !== itemId);
-      await refreshContent();
-      await loadAdminData();
       try {
         await publishRelease(undefined, cleanMovies, cleanSeries);
       } catch (pubErr) {
         console.warn('Auto-publish on delete notice:', pubErr);
       }
+      await refreshContent();
+      await loadAdminData();
 
       setDeleteSuccess(`"${deleteTargetItem.title}" was permanently deleted.`);
       setDeleteTargetItem(null);
@@ -1235,13 +1240,13 @@ export const AdminDashboard: React.FC = () => {
         }).catch(err => console.error('[Notifications] Failed creating toggle release notification:', err));
       }
 
-      await refreshContent();
-      await loadAdminData();
       try {
         await publishRelease();
       } catch (pubErr) {
         console.warn('Auto-publish on toggle notice:', pubErr);
       }
+      await refreshContent();
+      await loadAdminData();
     } catch (err) {
       console.error('Toggle publish error', err);
     }

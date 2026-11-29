@@ -23,6 +23,9 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     playVideo,
     toggleWatchlist,
     isInWatchlist,
+    watchlistPendingIds,
+    watchlistError,
+    clearWatchlistError,
     likedIds,
     likingContentIds,
     toggleLike,
@@ -125,10 +128,34 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
 
   const isSeries = selectedContentType === 'series' || 'seasonsCount' in selectedContent;
   const inList = isInWatchlist(selectedContent.id);
+  const isWatchlistPending = Boolean(watchlistPendingIds[selectedContent.id]);
+  const activeWatchlistError = watchlistError?.contentId === selectedContent.id ? watchlistError : null;
   const isLiked = likedIds.includes(selectedContent.id);
   const liveContentItem = (isSeries ? seriesList : movies).find(item => item.id === selectedContent.id);
   const displayedLikesCount = Math.max(0, Number(liveContentItem?.likesCount ?? selectedContent.likesCount ?? 0) || 0);
   const isLikePending = Boolean(likingContentIds[selectedContent.id]);
+  const [watchlistFeedback, setWatchlistFeedback] = useState<'added' | 'removed' | null>(null);
+
+  useEffect(() => {
+    setWatchlistFeedback(null);
+    clearWatchlistError();
+  }, [selectedContent.id, clearWatchlistError]);
+
+  useEffect(() => {
+    if (!watchlistFeedback) return;
+    const timer = setTimeout(() => setWatchlistFeedback(null), 2800);
+    return () => clearTimeout(timer);
+  }, [watchlistFeedback]);
+
+  const handleWatchlistToggle = async () => {
+    if (isWatchlistPending) return;
+    const wasInList = inList;
+    setWatchlistFeedback(null);
+    const nextInList = await toggleWatchlist(selectedContent.id, isSeries ? 'series' : 'movie');
+    if (nextInList !== wasInList) {
+      setWatchlistFeedback(nextInList ? 'added' : 'removed');
+    }
+  };
 
   // TV Series Seasons & Episodes state
   const [seasons, setSeasons] = useState<Season[]>([]);
@@ -373,7 +400,13 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
     : [];
 
   // Recommendation engine: find items with matching genres or language
-  const allContent: (Movie | TVSeries)[] = [...movies, ...seriesList];
+  const allContent: (Movie | TVSeries)[] = Array.from(
+    new Map(
+      [...movies, ...seriesList]
+        .filter(item => Boolean(item && item.id))
+        .map(item => [item.id, item])
+    ).values()
+  );
   const selectedGenres = Array.isArray(selectedContent.genre) ? selectedContent.genre : (typeof selectedContent.genre === 'string' ? (selectedContent.genre as string).split(',').map(s => s.trim()).filter(Boolean) : []);
   const recommendations = allContent.filter(item => {
     if (item.id === selectedContent.id) return false;
@@ -693,11 +726,20 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
 
               {/* My List / add button */}
               <button
-                onClick={() => toggleWatchlist(selectedContent.id, isSeries ? 'series' : 'movie')}
-                className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-zinc-900/80 hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs sm:text-sm border border-zinc-700/70 transition hover:scale-105 flex items-center gap-1.5 backdrop-blur-md"
+                type="button"
+                onClick={handleWatchlistToggle}
+                disabled={isWatchlistPending}
+                aria-busy={isWatchlistPending}
+                aria-pressed={inList}
+                className={`px-3.5 sm:px-4 py-2.5 sm:py-3 bg-zinc-900/80 hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs sm:text-sm border border-zinc-700/70 transition hover:scale-105 active:scale-95 flex items-center gap-1.5 backdrop-blur-md ${isWatchlistPending ? 'opacity-80 cursor-wait' : ''}`}
                 title={inList ? 'In Watchlist' : 'Add to Watchlist'}
               >
-                {inList ? (
+                {isWatchlistPending ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                    <span>{inList ? 'In Watchlist' : 'My List'}</span>
+                  </>
+                ) : inList ? (
                   <>
                     <Check className="w-4 h-4 text-emerald-400" />
                     <span>In Watchlist</span>
@@ -734,6 +776,33 @@ const ContentDetailsModalInner: React.FC<ContentDetailsModalInnerProps> = ({ con
                 <Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-zinc-300" />
               </button>
             </div>
+
+            {activeWatchlistError && (
+              <div
+                role="status"
+                className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border text-xs backdrop-blur-md bg-zinc-900/90 border-zinc-700/70 text-zinc-200"
+              >
+                <span className="flex-1">{activeWatchlistError.message}</span>
+                <button
+                  type="button"
+                  onClick={clearWatchlistError}
+                  className="p-0.5 transition text-zinc-400 hover:text-white"
+                  aria-label="Dismiss My List notice"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            )}
+
+            {!activeWatchlistError && watchlistFeedback && (
+              <div
+                role="status"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-black/75 border border-emerald-500/35 text-emerald-300 text-xs font-medium backdrop-blur-md"
+              >
+                <Check className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{watchlistFeedback === 'added' ? 'Added to My List' : 'Removed from My List'}</span>
+              </div>
+            )}
           </div>
         </div>
 

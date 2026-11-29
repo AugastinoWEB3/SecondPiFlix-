@@ -1,11 +1,11 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Play, Plus, Check, Info, Star, Clock, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { Play, Plus, Check, Info, Star, Clock, ChevronLeft, ChevronRight, Sparkles, Loader2, X } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { Movie, TVSeries } from '../types';
 import { formatDuration } from '../lib/formatters';
 
 export const HeroBanner: React.FC = () => {
-  const { movies, seriesList, playVideo, openDetails, toggleWatchlist, isInWatchlist, settings, theme } = useApp();
+  const { movies, seriesList, playVideo, openDetails, toggleWatchlist, isInWatchlist, watchlistPendingIds, watchlistError, clearWatchlistError, settings, theme } = useApp();
   const isDark = theme === 'dark';
 
   // Dynamic hero items selection:
@@ -62,6 +62,8 @@ export const HeroBanner: React.FC = () => {
   if (!current) return null;
   const isSeries = 'seasonsCount' in current || (current as any).type === 'series';
   const inList = isInWatchlist(current.id);
+  const isWatchlistPending = Boolean(watchlistPendingIds[current.id]);
+  const activeWatchlistError = watchlistError?.contentId === current.id ? watchlistError : null;
 
   // Safe image selection: prefers backdrop, gracefully falls back to poster or coverImageUrl
   const heroImage = current.backdrop || current.poster || current.coverImageUrl || 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=1600&auto=format&fit=crop&q=80';
@@ -186,10 +188,19 @@ export const HeroBanner: React.FC = () => {
             </button>
 
             <button
+              type="button"
               onClick={() => toggleWatchlist(current.id, isSeries ? 'series' : 'movie')}
-              className="px-3.5 sm:px-4 py-2.5 sm:py-3 bg-zinc-900/80 hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs sm:text-sm border border-zinc-700/60 backdrop-blur-md flex items-center gap-2 transition hover:scale-105"
+              disabled={isWatchlistPending}
+              aria-busy={isWatchlistPending}
+              aria-pressed={inList}
+              className={`px-3.5 sm:px-4 py-2.5 sm:py-3 bg-zinc-900/80 hover:bg-zinc-800 text-white font-semibold rounded-xl text-xs sm:text-sm border border-zinc-700/60 backdrop-blur-md flex items-center gap-2 transition hover:scale-105 ${isWatchlistPending ? 'opacity-80 cursor-wait' : ''}`}
             >
-              {inList ? (
+              {isWatchlistPending ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-400" />
+                  <span>{inList ? 'In Watchlist' : 'My List'}</span>
+                </>
+              ) : inList ? (
                 <>
                   <Check className="w-4 h-4 text-emerald-400" />
                   <span>In Watchlist</span>
@@ -210,6 +221,23 @@ export const HeroBanner: React.FC = () => {
               <span>More Info</span>
             </button>
           </div>
+
+          {activeWatchlistError && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-lg border text-xs backdrop-blur-md bg-zinc-900/90 border-zinc-700/70 text-zinc-200"
+            >
+              <span className="flex-1">{activeWatchlistError.message}</span>
+              <button
+                type="button"
+                onClick={clearWatchlistError}
+                className="p-0.5 transition text-zinc-400 hover:text-white"
+                aria-label="Dismiss My List notice"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
         </div>
       </div>
 

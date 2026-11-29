@@ -1,5 +1,6 @@
 import { User } from '../types';
 import { isUuidOrInternalId } from './avatar';
+import { resolveApiUrl } from './apiConfig';
 
 declare global {
   interface Window {
@@ -177,7 +178,8 @@ export async function authenticateWithPi(options?: {
     // to prevent unnecessary re-authentication bridge overhead or reinitialization during navigation
     if (isAuto) {
       try {
-        const storedToken = localStorage.getItem('piflix_pi_access_token');
+        const rawStoredToken = localStorage.getItem('piflix_pi_access_token');
+        const storedToken = rawStoredToken && rawStoredToken !== 'undefined' && rawStoredToken !== 'null' ? rawStoredToken.trim() : '';
         const storedUserRaw = localStorage.getItem('piflix_current_user');
         if (storedToken && storedUserRaw) {
           const parsedUser = JSON.parse(storedUserRaw);
@@ -262,26 +264,11 @@ export async function authenticateWithPi(options?: {
 
     // Send the returned access token to the backend, which must validate it by calling
     // GET https://api.minepi.com/v2/me with Authorization: Bearer <accessToken> before establishing a session.
-    const response = await fetch('/api/auth/pi', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${authResult.accessToken}`
-      },
-      body: JSON.stringify({
-        accessToken: authResult.accessToken,
-        authResult,
-        username: authResult?.user?.username,
-        piUsername: authResult?.user?.username,
-        uid: authResult?.user?.uid
-      })
-    });
-
     let resolvedUser: User | null = null;
     let resolvedToken: string | undefined = undefined;
 
     try {
-      const response = await fetch('/api/auth/pi', {
+      const response = await fetch(resolveApiUrl('/api/auth/pi'), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

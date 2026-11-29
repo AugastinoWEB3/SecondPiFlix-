@@ -274,7 +274,10 @@ export async function deleteContent(id: string, token?: string | null): Promise<
 /**
  * Real-time listener for permanently deleted content items.
  */
-export function subscribeToDeletedItems(callback: (deletedIds: string[]) => void): () => void {
+export function subscribeToDeletedItems(
+  callback: (deletedIds: string[]) => void,
+  onError?: (err: unknown) => void
+): () => void {
   try {
     const colRef = collection(db, 'deleted_items');
     return onSnapshot(
@@ -288,9 +291,11 @@ export function subscribeToDeletedItems(callback: (deletedIds: string[]) => void
       },
       (err) => {
         console.warn('Firestore deleted_items subscription notice:', err);
+        onError?.(err);
       }
     );
   } catch (e) {
+    onError?.(e);
     return () => {};
   }
 }
@@ -341,7 +346,8 @@ export async function fetchAllContent(includeUnpublished = false): Promise<Conte
  */
 export function subscribeToContent(
   callback: (items: ContentItem[]) => void,
-  includeUnpublished = false
+  includeUnpublished = false,
+  onError?: (err: unknown) => void
 ): () => void {
   try {
     const colRef = collection(db, CONTENT_COLLECTION);
@@ -358,12 +364,14 @@ export function subscribeToContent(
       },
       (error) => {
         console.warn('Firestore content subscription error, using polling/API fallback:', error);
+        onError?.(error);
       }
     );
 
     return unsubscribe;
   } catch (e) {
     console.warn('Could not initialize onSnapshot:', e);
+    onError?.(e);
     return () => {};
   }
 }
@@ -486,21 +494,51 @@ export async function cleanExistingInvalidMedia(): Promise<{ checked: number; up
 const RELEASES_COLLECTION = 'releases';
 const CURRENT_RELEASE_DOC = 'current';
 
+export interface ReleaseVersionInfo {
+  success: boolean;
+  releaseId: string;
+  revision: number;
+  publishedAt: string;
+  deletedCount: number;
+  counts: {
+    movies: number;
+    series: number;
+    seasons: number;
+    episodes: number;
+  };
+  catalogSignature: string;
+}
+
+/**
+ * Lightweight version probe (reads from server memory, zero Firestore reads).
+ * Uses cache:'no-store' + timestamp query param so it bypasses WebView HTTP cache
+ * without triggering unnecessary CORS preflight requests on PiNet/Pi Browser.
+ */
+export async function fetchReleaseVersion(): Promise<ReleaseVersionInfo | null> {
+  try {
+    const apiUrl = resolveApiUrl(`/api/release/version?_t=${Date.now()}`);
+    const res = await fetch(apiUrl, { cache: 'no-store' });
+    if (!res.ok) return null;
+    const data = await res.json();
+    if (data && data.success && data.releaseId) {
+      return data as ReleaseVersionInfo;
+    }
+  } catch {
+    // Non-blocking: caller handles offline/fallback
+  }
+  return null;
+}
+
 /**
  * Fetch the authoritative published release.
- * Checks the authoritative server API first (with cache-busting), and falls back to
+ * Checks the authoritative server API first (with cache-busting & no-store), and falls back to
  * Firestore releases/current (using getDocFromServer to bypass stale local cache).
  */
 export async function fetchActiveRelease(): Promise<PublishedRelease | null> {
   // 1. Try authoritative server API with cache-busting and explicit endpoint routing
   try {
     const apiUrl = resolveApiUrl(`/api/release/current?_t=${Date.now()}`);
-    const res = await fetch(apiUrl, {
-      headers: {
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache'
-      }
-    });
+    const res = await fetch(apiUrl, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (data && data.success && data.release && Array.isArray(data.release.movies)) {
@@ -576,12 +614,7 @@ export async function fetchAuthoritativeDeletedIds(): Promise<string[]> {
   // 1. Try server API
   try {
     const apiUrl = resolveApiUrl(`/api/deleted-ids?_t=${Date.now()}`);
-    const res = await fetch(apiUrl, {
-      headers: {
-        'Cache-Control': 'no-cache, no-store, must-revalidate',
-        'Pragma': 'no-cache'
-      }
-    });
+    const res = await fetch(apiUrl, { cache: 'no-store' });
     if (res.ok) {
       const data = await res.json();
       if (Array.isArray(data)) {
@@ -605,7 +638,10 @@ export async function fetchAuthoritativeDeletedIds(): Promise<string[]> {
  * Whenever an Admin publishes a new release snapshot, all connected clients (Web & Pi Browser)
  * receive the exact canonical release immediately without needing a manual reload.
  */
-export function subscribeToActiveRelease(callback: (release: PublishedRelease) => void): () => void {
+export function subscribeToActiveRelease(
+  callback: (release: PublishedRelease) => void,
+  onError?: (err: unknown) => void
+): () => void {
   try {
     const docRef = doc(db, RELEASES_COLLECTION, CURRENT_RELEASE_DOC);
     return onSnapshot(
@@ -631,10 +667,12 @@ export function subscribeToActiveRelease(callback: (release: PublishedRelease) =
       },
       (err) => {
         console.warn('Firestore active release subscription notice:', err);
+        onError?.(err);
       }
     );
   } catch (e) {
     console.warn('Could not initialize subscribeToActiveRelease:', e);
+    onError?.(e);
     return () => {};
   }
 }

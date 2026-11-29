@@ -1,5 +1,5 @@
-import React from 'react';
-import { Bookmark, Play, Trash2, Clock, Sparkles, Film, ArrowRight } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { Bookmark, Play, Trash2, Clock, Film, ArrowRight, Loader2 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import { MovieCard } from './MovieCard';
 import { Movie, TVSeries } from '../types';
@@ -7,6 +7,8 @@ import { Movie, TVSeries } from '../types';
 export const WatchlistPage: React.FC = () => {
   const {
     watchlist,
+    isWatchlistLoading,
+    refreshWatchlist,
     watchHistory,
     movies,
     seriesList,
@@ -18,13 +20,22 @@ export const WatchlistPage: React.FC = () => {
 
   const isDark = theme === 'dark';
 
-  // Match watchlist items to full movie/series objects
+  useEffect(() => {
+    void refreshWatchlist();
+  }, [refreshWatchlist]);
+
+  // Match watchlist items to live movie/series objects (with saved snapshot fallback) and deduplicate
+  const seenContentIds = new Set<string>();
   const watchlistItems: (Movie | TVSeries)[] = watchlist
     .map(w => {
-      if ((w as any).content) return (w as any).content;
-      return movies.find(m => m.id === w.contentId) || seriesList.find(s => s.id === w.contentId);
+      const liveItem = movies.find(m => m.id === w.contentId) || seriesList.find(s => s.id === w.contentId);
+      return liveItem || (w as any).content || null;
     })
-    .filter(Boolean) as (Movie | TVSeries)[];
+    .filter((item): item is Movie | TVSeries => {
+      if (!item || !item.id || seenContentIds.has(item.id)) return false;
+      seenContentIds.add(item.id);
+      return true;
+    });
 
   // Continue watching items (progress < 95% of duration)
   const continueWatchingItems = watchHistory
@@ -130,7 +141,16 @@ export const WatchlistPage: React.FC = () => {
           </h2>
         </div>
 
-        {watchlistItems.length === 0 ? (
+        {isWatchlistLoading && watchlistItems.length === 0 ? (
+          <div className={`py-16 text-center space-y-3 rounded-2xl border ${
+            isDark ? 'bg-zinc-900/30 border-zinc-800/80' : 'bg-white border-slate-200 shadow-xs'
+          }`}>
+            <Loader2 className="w-7 h-7 text-purple-500 mx-auto animate-spin" />
+            <p className={`text-xs font-medium ${isDark ? 'text-zinc-400' : 'text-slate-500'}`}>
+              Loading your saved Watchlist...
+            </p>
+          </div>
+        ) : watchlistItems.length === 0 ? (
           <div className={`py-16 text-center space-y-4 rounded-2xl border ${
             isDark ? 'bg-zinc-900/30 border-zinc-800/80' : 'bg-white border-slate-200 shadow-xs'
           }`}>
@@ -158,12 +178,14 @@ export const WatchlistPage: React.FC = () => {
               <div key={item.id} className="relative group/wcard">
                 <MovieCard content={item} />
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleWatchlist(item.id, 'seasonsCount' in item ? 'series' : 'movie');
                   }}
-                  className="absolute top-2 right-2 z-20 p-1.5 rounded-md bg-black/80 hover:bg-rose-950 text-zinc-400 hover:text-rose-400 border border-white/10 opacity-0 group-hover/wcard:opacity-100 transition"
+                  className="absolute top-2 right-2 z-20 p-1.5 rounded-md bg-black/80 hover:bg-rose-950 text-zinc-300 hover:text-rose-400 border border-white/10 opacity-90 md:opacity-0 md:group-hover/wcard:opacity-100 transition"
                   title="Remove from My List"
+                  aria-label={`Remove ${item.title} from My List`}
                 >
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>

@@ -342,5 +342,41 @@ service cloud.firestore {
       allow delete: if isAdmin() || isValidId(likeId);
       allow update: if isAdmin();
     }
+
+    // =========================================================================
+    // PiFlix+ Private User My List (Watchlist) Security Rules
+    // =========================================================================
+    function isValidWatchlistBucket(data, bucketId) {
+      return data.keys().hasAll(['id', 'userId', 'items', 'updatedAt']) &&
+             data.keys().hasOnly(['id', 'userId', 'items', 'updatedAt']) &&
+             data.id is string && data.id == bucketId && data.id.size() > 0 && data.id.size() <= 128 &&
+             data.userId is string && data.userId.size() > 0 && data.userId.size() <= 128 &&
+             data.userId != 'usr_demo' &&
+             data.userId != 'usr_test' &&
+             data.userId != 'usr_pioneer_tester' &&
+             data.items is list && data.items.size() <= 500 &&
+             data.updatedAt is string && data.updatedAt.size() > 0 && data.updatedAt.size() <= 100;
+    }
+
+    match /watchlist/{bucketId} {
+      allow list: if isAdmin() || (isSignedIn() && resource.data.userId == request.auth.uid);
+      allow get: if isAdmin() ||
+                    (isSignedIn() && existing().userId == request.auth.uid) ||
+                    (isValidId(bucketId) && bucketId.matches('^[a-f0-9]{64}$'));
+      allow create: if isValidId(bucketId) &&
+                       isValidWatchlistBucket(incoming(), bucketId) && (
+                         isAdmin() ||
+                         (isSignedIn() && incoming().userId == request.auth.uid) ||
+                         bucketId.matches('^[a-f0-9]{64}$')
+                       );
+      allow update: if isValidId(bucketId) &&
+                       isValidWatchlistBucket(incoming(), bucketId) &&
+                       incoming().userId == existing().userId && (
+                         isAdmin() ||
+                         (isSignedIn() && existing().userId == request.auth.uid) ||
+                         bucketId.matches('^[a-f0-9]{64}$')
+                       );
+      allow delete: if isAdmin() || (isSignedIn() && existing().userId == request.auth.uid);
+    }
   }
 }

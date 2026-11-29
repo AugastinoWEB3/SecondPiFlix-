@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Search, Bell, Sparkles, Sun, Moon, Shield, Newspaper, User as UserIcon, LogOut, Check, Film, Tv, TrendingUp, Bookmark, Loader2, AlertCircle, X, Globe, ArrowLeft
 } from 'lucide-react';
@@ -43,6 +43,12 @@ export const Navbar: React.FC = () => {
   const [showNotifMenu, setShowNotifMenu] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+
+  useEffect(() => {
+    setShowNotifMenu(false);
+    setShowProfileMenu(false);
+    setShowEmojiPicker(false);
+  }, [activeTab]);
 
   // Distinguish Pi Browser / Pi Network environment from normal web application
   const isPiBrowserSession = isPiBrowser() ||

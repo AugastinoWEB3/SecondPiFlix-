@@ -18,7 +18,13 @@ export const SearchPage: React.FC = () => {
   const [showFilters, setShowFilters] = useState(false);
 
   // Collect all unique genres and languages
-  const allItems: (Movie | TVSeries)[] = useMemo(() => [...movies, ...seriesList], [movies, seriesList]);
+  const allItems: (Movie | TVSeries)[] = useMemo(() => {
+    const map = new Map<string, Movie | TVSeries>();
+    for (const item of [...movies, ...seriesList]) {
+      if (item && item.id && !map.has(item.id)) map.set(item.id, item);
+    }
+    return Array.from(map.values());
+  }, [movies, seriesList]);
 
   const availableGenres = useMemo(() => {
     const set = new Set<string>();
@@ -57,19 +63,19 @@ export const SearchPage: React.FC = () => {
         if (selectedLanguage !== 'all' && item.language !== selectedLanguage) return false;
 
         // Year filter
-        if (selectedYear !== 'all' && item.year.toString() !== selectedYear) return false;
+        if (selectedYear !== 'all' && String(item.year ?? '') !== selectedYear) return false;
 
         // Rating filter
-        if (minRating > 0 && item.rating < minRating) return false;
+        if (minRating > 0 && (item.rating || 0) < minRating) return false;
 
         // Text query search
         if (q) {
-          const matchTitle = item.title.toLowerCase().includes(q);
-          const matchDesc = item.description.toLowerCase().includes(q);
+          const matchTitle = (item.title || '').toLowerCase().includes(q);
+          const matchDesc = (item.description || '').toLowerCase().includes(q);
           const matchDirector = item.director?.toLowerCase().includes(q);
-          const matchCast = item.cast?.some(c => c.toLowerCase().includes(q));
-          const matchGenre = gList.some(g => g.toLowerCase().includes(q));
-          const matchTags = item.tags?.some(t => t.toLowerCase().includes(q));
+          const matchCast = item.cast?.some(c => (c || '').toLowerCase().includes(q));
+          const matchGenre = gList.some(g => (g || '').toLowerCase().includes(q));
+          const matchTags = item.tags?.some(t => (t || '').toLowerCase().includes(q));
 
           return matchTitle || matchDesc || matchDirector || matchCast || matchGenre || matchTags;
         }
@@ -77,9 +83,9 @@ export const SearchPage: React.FC = () => {
         return true;
       })
       .sort((a, b) => {
-        if (sortBy === 'rating') return b.rating - a.rating;
-        if (sortBy === 'newest') return b.year - a.year;
-        if (sortBy === 'title') return a.title.localeCompare(b.title);
+        if (sortBy === 'rating') return (b.rating || 0) - (a.rating || 0);
+        if (sortBy === 'newest') return (b.year || 0) - (a.year || 0);
+        if (sortBy === 'title') return (a.title || '').localeCompare(b.title || '');
         // default trending / views
         return (b.viewsCount || 0) - (a.viewsCount || 0);
       });

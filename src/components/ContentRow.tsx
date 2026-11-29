@@ -33,7 +33,18 @@ export const ContentRow: React.FC<ContentRowProps> = ({
     });
   };
 
-  if (!items || items.length === 0) return null;
+  const uniqueItems = React.useMemo(() => {
+    const seen = new Set<string>();
+    const out: (Movie | TVSeries)[] = [];
+    for (const item of items || []) {
+      if (!item || !item.id || seen.has(item.id)) continue;
+      seen.add(item.id);
+      out.push(item);
+    }
+    return out;
+  }, [items]);
+
+  if (uniqueItems.length === 0) return null;
 
   return (
     <div className="relative group/row my-6 sm:my-8">
@@ -45,7 +56,7 @@ export const ContentRow: React.FC<ContentRowProps> = ({
             {title}
           </h2>
           <span className={`text-xs font-medium ml-1 ${isDark ? 'text-zinc-500' : 'text-slate-400'}`}>
-            ({items.length})
+            ({uniqueItems.length})
           </span>
         </div>
 
@@ -80,7 +91,7 @@ export const ContentRow: React.FC<ContentRowProps> = ({
           className="flex items-stretch gap-3 sm:gap-3.5 md:gap-4 overflow-x-auto scrollbar-none scroll-smooth pb-2 pt-1"
           style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
         >
-          {items.filter(item => Boolean(item && item.id)).map(item => (
+          {uniqueItems.map(item => (
             <div
               key={item.id}
               className={`shrink-0 ${
